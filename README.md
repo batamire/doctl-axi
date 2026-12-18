@@ -56,11 +56,44 @@ doctl-axi setup hooks --check  # TOON OK vs DRIFT
 
 `skills/doctl-axi/SKILL.md` is a pointer to the CLI: `npx -y doctl-axi --help` and `npx -y doctl-axi <command> --help` carry the current workflow, flags, and examples, so the installed skill cannot drift from the binary.
 
+## Auth and contexts
+
+`--context` goes after the command (`doctl-axi droplet list --context work`). Tokens are never placed in doctl's argv; they reach the child through `DIGITALOCEAN_ACCESS_TOKEN` in its environment.
+
+| Input | When it applies | Behavior |
+|---|---|---|
+| `DIGITALOCEAN_ACCESS_TOKEN` env | No named context | Used directly; inherited by the doctl child |
+| `DIGITALOCEAN_API_TOKEN` env | `DIGITALOCEAN_ACCESS_TOKEN` absent, no named context | Passed to the child as `DIGITALOCEAN_ACCESS_TOKEN` (doctl does not read the API_TOKEN name) |
+| Piped stdin token | Non-TTY stdin, no env token; also with `--context default` | Accepted only as one token-shaped blob (`[A-Za-z0-9._-]{20,}`); waits up to 1s for newline/EOF, then accepts a token-shaped blob if the writer keeps stdin open. Arbitrary piped text is ignored. |
+| `--context <name>` | Named context | Config auth only: doctl reads the context's token from `auth-contexts`; env/stdin tokens are not injected (named contexts ignore the inherited env var too) |
+| `--context default` | Explicit default context | Resolves env/API/stdin tokens and passes them through the child env |
+| No token | No named context | `AUTH_MISSING` with the fix in `help:` (`export DIGITALOCEAN_ACCESS_TOKEN=...` or `doctl auth init`) |
+
+Tokenless invocations with an open-but-silent stdin wait up to 1s before proceeding. `--context` must not be repeated; repeated or empty values are `VALIDATION_ERROR`.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success, including definitive empty lists (`0 droplets`) and idempotent deletes (`already_deleted`) |
+| `2` | `VALIDATION_ERROR` (unknown/duplicate/blank flags, bad `--fields`, missing args) and `AUTH_MISSING` |
+| `1` | Everything else: `NOT_FOUND`, `FORBIDDEN`, `RATE_LIMITED`, `UNKNOWN` (doctl missing, transport/parse/docs failures) |
+
+This deliberately differs from axi-sdk-js's `exitCodeForError` (which maps only `VALIDATION_ERROR` to 2): the ha-axi family keeps `AUTH_MISSING` at exit 2 so scripts can branch on both fixable-input classes together.
+
+## Output, flags, and truncation
+
+- Output is TOON. `--fields` is validated per command against its allowed field names; an empty or unknown field is `VALIDATION_ERROR` listing the available fields.
+- Values longer than 8000 characters are truncated with `... [truncated N chars, use --full]`; `--full` disables truncation.
+- `--help` and `-h` return the family help offline (before credentials or network), wherever they appear; `doctl-axi --help` lists commands and flags.
+- Most wrapper-parsed commands stop flag scanning at `--`; unknown, repeated, or valueless flags fail fast with exit 2.
+- `raw` forwards arguments verbatim to doctl (plus `--output json` unless `--output`/`--format` is given): parsed JSON is returned as a TOON structure without truncation; text output is truncated at 8000 chars unless `--full`. `--help`/`-h` are reserved for doctl-axi help and are not forwarded.
+
 ## Development
 
 ```bash
 pnpm build        # tsc + tsx scripts/build-skill.ts → dist/ + dist/skills
-pnpm test         # pnpm build && vitest run - 131 CLI-seam tests (fake doctl on PATH)
+pnpm test         # pnpm build && vitest run - 275 CLI-seam tests (fake doctl on PATH)
 ```
 
 Node >=20 required.
