@@ -3,7 +3,7 @@ import { encode } from "@toon-format/toon";
 /** Global flags available on every command family (documented once per block). */
 export const GLOBAL_FLAGS: Record<string, string> = {
   "--context": "doctl context name (place after the command)",
-  "--help": "Show help for a command",
+  "--help, -h": "Show help for a command",
   "--version": "Show version (top level only)",
 };
 
