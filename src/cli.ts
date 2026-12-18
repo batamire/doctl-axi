@@ -114,8 +114,8 @@ export const COMMANDS: Record<string, (args: string[], ctx?: DoctlContext) => Pr
   raw: withContext(rawCommand),
 };
 
-// Canonical per-noun command summary shared by TOP_HELP consumers and the
-// generated skill (src/skill.ts) so advertised commands can never drift.
+// Canonical per-noun command summary for TOP_HELP. The installable skill is a
+// pointer to CLI help (src/skill.ts), so this stays the only command index.
 // The count is derived from COMMANDS (aliases excluded); the noun list and
 // verb summaries are hand-written because they carry detail COMMANDS lacks.
 const SUMMARY_ALIASES = ["k8s", "doks"];
