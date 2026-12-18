@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0](https://github.com/batamire/doctl-axi/compare/v0.3.1...v0.4.0) (2026-12-18)
+
+
+### Features
+
+* accept -h as help everywhere ([#12](https://github.com/batamire/doctl-axi/issues/12)) ([af166f8](https://github.com/batamire/doctl-axi/commit/af166f8f895f010711562b4edff54ddf7a69579b))
+* complete help flag coverage and clean up family help output ([#11](https://github.com/batamire/doctl-axi/issues/11)) ([67f88e7](https://github.com/batamire/doctl-axi/commit/67f88e7ae02fd79171cc2891a17bbe9f70e9f0c2))
+
+
+### Bug Fixes
+
+* pass doctl token via child env and trap missing doctl in raw ([#10](https://github.com/batamire/doctl-axi/issues/10)) ([8c6d1b9](https://github.com/batamire/doctl-axi/commit/8c6d1b93964390f61883fbe5d6677071744581b1))
+* **skill:** defer guidance to the CLI instead of duplicating it ([#8](https://github.com/batamire/doctl-axi/issues/8)) ([1c6de7f](https://github.com/batamire/doctl-axi/commit/1c6de7f80135d3fbd967184ce280affb54de00fa))
+* tighten boolean and --context flag validation ([#13](https://github.com/batamire/doctl-axi/issues/13)) ([b1f6c42](https://github.com/batamire/doctl-axi/commit/b1f6c42ff43e042ba5332bd8a949d6711d5c10a2))
+
 ## [0.3.1](https://github.com/batamire/doctl-axi/compare/v0.3.0...v0.3.1) (2026-10-23)
 
 
