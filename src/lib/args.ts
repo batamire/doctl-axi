@@ -30,7 +30,12 @@ export function rejectUnknownFlags(
 /** Check if a boolean flag is present and remove it from args. */
 export function takeBoolFlag(args: string[], flag: string): boolean {
   const idx = args.indexOf(flag);
-  if (idx === -1) return false;
+  if (idx === -1) {
+    if (args.some((a) => a.startsWith(`${flag}=`))) {
+      throw new AxiError(`${flag} takes no value`, "VALIDATION_ERROR", []);
+    }
+    return false;
+  }
   args.splice(idx, 1);
   return true;
 }
@@ -76,27 +81,37 @@ export interface ParsedContextArgs {
 export function parseContextArgs(args: string[]): ParsedContextArgs {
   const stripped: string[] = [];
   let context: string | undefined;
+  let seenContext = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--") {
       stripped.push(...args.slice(i));
       break;
     }
-    if (arg === "--context" && i + 1 < args.length && !args[i + 1].startsWith("-")) {
-      context = args[i + 1];
+    if (arg === "--context") {
+      if (seenContext) {
+        throw new AxiError("Duplicate flag: --context", "VALIDATION_ERROR", []);
+      }
+      const value = args[i + 1];
+      if (value === undefined || value.startsWith("-") || value.length === 0) {
+        throw new AxiError("Missing value for --context", "VALIDATION_ERROR", []);
+      }
+      context = value;
+      seenContext = true;
       i++;
       continue;
     }
     if (arg.startsWith("--context=")) {
+      if (seenContext) {
+        throw new AxiError("Duplicate flag: --context", "VALIDATION_ERROR", []);
+      }
       const value = arg.slice("--context=".length);
       if (value.length === 0) {
         throw new AxiError("Missing value for --context", "VALIDATION_ERROR", []);
       }
       context = value;
+      seenContext = true;
       continue;
-    }
-    if (arg === "--context") {
-      throw new AxiError("Missing value for --context", "VALIDATION_ERROR", []);
     }
     stripped.push(arg);
   }
