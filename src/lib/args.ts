@@ -27,10 +27,18 @@ export function rejectUnknownFlags(
   }
 }
 
-/** Check if a boolean flag is present and remove it from args. */
+/**
+ * Check if a boolean flag is present and remove it from args. A `--flag=value`
+ * form is a VALIDATION_ERROR instead of a stray token; scanning stops at `--`.
+ */
 export function takeBoolFlag(args: string[], flag: string): boolean {
+  const terminator = args.indexOf("--");
+  const limit = terminator === -1 ? args.length : terminator;
+  if (args.slice(0, limit).some((a) => a.startsWith(`${flag}=`))) {
+    throw new AxiError(`${flag} takes no value`, "VALIDATION_ERROR", []);
+  }
   const idx = args.indexOf(flag);
-  if (idx === -1) return false;
+  if (idx === -1 || idx >= limit) return false;
   args.splice(idx, 1);
   return true;
 }
@@ -71,32 +79,43 @@ export interface ParsedContextArgs {
 /**
  * Strip the global `--context <name>` / `--context=<name>` flag (placed AFTER
  * the command) from args, mirroring gh-axi's parseRepoContextArgs. `--help`
- * passes through untouched; a valueless `--context` is a VALIDATION_ERROR.
+ * passes through untouched; a valueless or empty `--context` and a repeated
+ * `--context` are VALIDATION_ERRORs.
  */
 export function parseContextArgs(args: string[]): ParsedContextArgs {
   const stripped: string[] = [];
   let context: string | undefined;
+  let seenContext = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--") {
       stripped.push(...args.slice(i));
       break;
     }
-    if (arg === "--context" && i + 1 < args.length && !args[i + 1].startsWith("-")) {
-      context = args[i + 1];
+    if (arg === "--context") {
+      if (seenContext) {
+        throw new AxiError("Duplicate flag: --context", "VALIDATION_ERROR", []);
+      }
+      const value = args[i + 1];
+      if (value === undefined || value.startsWith("-") || value.length === 0) {
+        throw new AxiError("Missing value for --context", "VALIDATION_ERROR", []);
+      }
+      context = value;
+      seenContext = true;
       i++;
       continue;
     }
     if (arg.startsWith("--context=")) {
+      if (seenContext) {
+        throw new AxiError("Duplicate flag: --context", "VALIDATION_ERROR", []);
+      }
       const value = arg.slice("--context=".length);
       if (value.length === 0) {
         throw new AxiError("Missing value for --context", "VALIDATION_ERROR", []);
       }
       context = value;
+      seenContext = true;
       continue;
-    }
-    if (arg === "--context") {
-      throw new AxiError("Missing value for --context", "VALIDATION_ERROR", []);
     }
     stripped.push(arg);
   }
