@@ -50,6 +50,7 @@ describe("flag strictness", () => {
       ["droplet", "list", "--context", "a", "--context", "b"],
       ["droplet", "list", "--context=a", "--context", "b"],
       ["droplet", "list", "--context", "a", "--context=b"],
+      ["droplet", "list", "--context=a", "--context=b"],
     ]) {
       const res = runCli(args, opts());
       expect(res.status, args.join(" ")).toBe(2);
@@ -87,5 +88,20 @@ describe("flag strictness", () => {
     const decoded = decode(res.stdout.trim()) as Record<string, unknown>;
     expect(decoded.code).toBe("VALIDATION_ERROR");
     expect(String(decoded.error)).toContain("Duplicate flag: --check");
+  });
+
+  it("rejects setup hooks --check=value instead of installing", () => {
+    const res = runCli(["setup", "hooks", "--check=true"], opts());
+    expect(res.status).toBe(2);
+    const decoded = decode(res.stdout.trim()) as Record<string, unknown>;
+    expect(decoded.code).toBe("VALIDATION_ERROR");
+    expect(String(decoded.error)).toContain("--check takes no value");
+  });
+
+  it("forwards a boolean-looking flag after -- instead of rejecting it", () => {
+    const res = runCli(["raw", "--", "--full=x"], opts());
+    expect(res.status).toBe(0);
+    const argv = readFileSync(capture, "utf-8").trim().split(/\s+/);
+    expect(argv).toEqual(expect.arrayContaining(["--", "--full=x"]));
   });
 });

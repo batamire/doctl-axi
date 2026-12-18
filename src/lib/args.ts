@@ -27,15 +27,18 @@ export function rejectUnknownFlags(
   }
 }
 
-/** Check if a boolean flag is present and remove it from args. */
+/**
+ * Check if a boolean flag is present and remove it from args. A `--flag=value`
+ * form is a VALIDATION_ERROR instead of a stray token; scanning stops at `--`.
+ */
 export function takeBoolFlag(args: string[], flag: string): boolean {
-  const idx = args.indexOf(flag);
-  if (idx === -1) {
-    if (args.some((a) => a.startsWith(`${flag}=`))) {
-      throw new AxiError(`${flag} takes no value`, "VALIDATION_ERROR", []);
-    }
-    return false;
+  const terminator = args.indexOf("--");
+  const limit = terminator === -1 ? args.length : terminator;
+  if (args.slice(0, limit).some((a) => a.startsWith(`${flag}=`))) {
+    throw new AxiError(`${flag} takes no value`, "VALIDATION_ERROR", []);
   }
+  const idx = args.indexOf(flag);
+  if (idx === -1 || idx >= limit) return false;
   args.splice(idx, 1);
   return true;
 }
@@ -76,7 +79,8 @@ export interface ParsedContextArgs {
 /**
  * Strip the global `--context <name>` / `--context=<name>` flag (placed AFTER
  * the command) from args, mirroring gh-axi's parseRepoContextArgs. `--help`
- * passes through untouched; a valueless `--context` is a VALIDATION_ERROR.
+ * passes through untouched; a valueless or empty `--context` and a repeated
+ * `--context` are VALIDATION_ERRORs.
  */
 export function parseContextArgs(args: string[]): ParsedContextArgs {
   const stripped: string[] = [];

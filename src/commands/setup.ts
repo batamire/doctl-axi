@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { encode } from "@toon-format/toon";
 import { AxiError, installSessionStartHooks } from "axi-sdk-js";
 import { suggest } from "../lib/suggestions.js";
-import { rejectUnknownFlags } from "../lib/args.js";
+import { rejectUnknownFlags, takeBoolFlag } from "../lib/args.js";
 import { familyHelp } from "../lib/help.js";
 
 export const SETUP_FLAG_SPECS: Record<string, string[]> = {
@@ -107,10 +107,9 @@ export async function setupCommand(args: string[], _context: unknown): Promise<s
   if (rest.includes("--help") || rest.includes("-h")) {
     return SETUP_HELP;
   }
-  // validate flags (also rejects duplicate --check)
-  const hookFlags = rest.filter((a) => a.startsWith("-"));
-  rejectUnknownFlags(hookFlags, SETUP_FLAG_SPECS.hooks, "Run `doctl-axi setup hooks --help` for available flags");
-  const check = rest.includes("--check");
+  // validate flags (also rejects duplicate --check and --check=value)
+  rejectUnknownFlags(rest, SETUP_FLAG_SPECS.hooks, "Run `doctl-axi setup hooks --help` for available flags");
+  const check = takeBoolFlag([...rest], "--check");
   if (check) {
     const { drift, details } = checkHooksDrift();
     return hookStatusPayload(drift, details);
