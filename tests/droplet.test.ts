@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { decode } from "@toon-format/toon";
 import { createRequire } from "node:module";
-import { BIN, makeFakeDoctl, makeFakeDoctlWithExit, runCli } from "./helpers.js";
+import { BIN, capturedArgv, capturedEnvToken, makeFakeDoctl, makeFakeDoctlWithExit, runCli } from "./helpers.js";
 
 const require = createRequire(import.meta.url);
 const { version: PKG_VERSION } = require("../package.json") as { version: string };
@@ -52,11 +52,13 @@ describe("doctl-axi droplet list CLI seam", () => {
     expect(help.join(" ")).toContain("droplet get");
     expect(help.join(" ")).toContain("--full");
 
-    const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("compute droplet list");
-    expect(args).not.toContain("-t");
-    expect(args).not.toContain("tok");
-    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("tok");
+    const argv = capturedArgv(capture);
+    expect(argv).toContain("compute");
+    expect(argv).toContain("droplet");
+    expect(argv).toContain("list");
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain("tok");
+    expect(capturedEnvToken(capture)).toBe("tok");
   });
 
   it("prints 0 droplets definitive empty, exit 0", () => {
@@ -153,10 +155,10 @@ describe("doctl-axi droplet list CLI seam", () => {
       env: { DIGITALOCEAN_ACCESS_TOKEN: undefined, DIGITALOCEAN_API_TOKEN: "labs123" },
     });
     expect(res.status).toBe(0);
-    const args = readFileSync(capture, "utf-8");
-    expect(args).not.toContain("-t");
-    expect(args).not.toContain("labs123");
-    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("labs123");
+    const argv = capturedArgv(capture);
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain("labs123");
+    expect(capturedEnvToken(capture)).toBe("labs123");
   });
 
   it("--context flag takes precedence over env tokens", () => {
@@ -167,11 +169,12 @@ describe("doctl-axi droplet list CLI seam", () => {
       env: { DIGITALOCEAN_ACCESS_TOKEN: "tok", DIGITALOCEAN_API_TOKEN: "labs123" },
     });
     expect(res.status).toBe(0);
-    const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("--context myctx");
-    expect(args).not.toContain("-t");
-    expect(args).not.toContain("tok");
-    expect(args).not.toContain("labs123");
+    const argv = capturedArgv(capture);
+    expect(argv).toContain("--context");
+    expect(argv).toContain("myctx");
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain("tok");
+    expect(argv).not.toContain("labs123");
   });
 
   it("maps doctl {errors} to AxiError codes", () => {

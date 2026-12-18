@@ -1,4 +1,4 @@
-import { doctlJson } from "./doctl.js";
+import { doctlJson, isDoctlMissingError } from "./doctl.js";
 import { suggest } from "./suggestions.js";
 
 const PLACEHOLDER = "—";
@@ -67,17 +67,22 @@ function engineBuckets(raw: unknown): string {
 
 export async function buildDashboardPayload(context?: string): Promise<Record<string, unknown>> {
   const fetches: Promise<unknown>[] = [
-    doctlJson<unknown>(["account", "get"], context).catch(() => null),
-    doctlJson<unknown>(["balance", "get"], context).catch(() => null),
-    doctlJson<unknown>(["compute", "droplet", "list"], context).catch(() => null),
-    doctlJson<unknown>(["apps", "list"], context).catch(() => null),
-    doctlJson<unknown>(["databases", "list"], context).catch(() => null),
-    doctlJson<unknown>(["kubernetes", "cluster", "list"], context).catch(() => null),
-    doctlJson<unknown>(["registry", "repository", "list-v2"], context).catch(() => null),
-    doctlJson<unknown>(["compute", "domain", "list"], context).catch(() => null),
+    doctlJson<unknown>(["account", "get"], context),
+    doctlJson<unknown>(["balance", "get"], context),
+    doctlJson<unknown>(["compute", "droplet", "list"], context),
+    doctlJson<unknown>(["apps", "list"], context),
+    doctlJson<unknown>(["databases", "list"], context),
+    doctlJson<unknown>(["kubernetes", "cluster", "list"], context),
+    doctlJson<unknown>(["registry", "repository", "list-v2"], context),
+    doctlJson<unknown>(["compute", "domain", "list"], context),
   ];
 
   const results = await Promise.allSettled(fetches);
+  // API/auth failures degrade per section, but a missing doctl binary is not a
+  // section failure - surface the install hint instead of hiding it.
+  for (const r of results) {
+    if (r.status === "rejected" && isDoctlMissingError(r.reason)) throw r.reason;
+  }
   // map: 0 account,1 balance,2 droplet,3 app,4 database,5 kubernetes,6 registry,7 domain
   const get = (idx: number): unknown => {
     const r = results[idx];

@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, chmodSync, rmSync, readFileSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { decode } from "@toon-format/toon";
-import { makeFakeDoctl, makeFakeDoctlWithExit, runCli } from "./helpers.js";
+import { capturedArgv, capturedEnvToken, makeFakeDoctl, makeFakeDoctlWithExit, runCli } from "./helpers.js";
 
 
 function makeFakeDoctlDispatch(dir: string, dispatch: string, captureFile?: string) {
@@ -53,11 +53,11 @@ describe("doctl-axi kubernetes cluster list CLI seam", () => {
     const help = decoded.help as string[];
     expect(help.join(" ")).toContain("kubernetes cluster get");
     expect(help.join(" ")).toContain("--full");
-    const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("kubernetes cluster list");
-    expect(args).not.toContain("-t");
-    expect(args).not.toContain("tok");
-    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("tok");
+    const argv = capturedArgv(capture);
+    expect(argv).toEqual(expect.arrayContaining(["kubernetes", "cluster", "list"]));
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain("tok");
+    expect(capturedEnvToken(capture)).toBe("tok");
   });
 
   it("k8s alias works", () => {
@@ -297,11 +297,11 @@ describe("doctl-axi database list CLI seam", () => {
     const help = decoded.help as string[];
     expect(help.join(" ")).toContain("database get");
     expect(help.join(" ")).toContain("--full");
-    const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("databases list");
-    expect(args).not.toContain("-t");
-    expect(args).not.toContain("tok");
-    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("tok");
+    const argv = capturedArgv(capture);
+    expect(argv).toEqual(expect.arrayContaining(["databases", "list"]));
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain("tok");
+    expect(capturedEnvToken(capture)).toBe("tok");
   });
 
   it("prints 0 databases definitive empty, exit 0", () => {
@@ -484,11 +484,12 @@ describe("doctl-axi database list CLI seam", () => {
       env: { DIGITALOCEAN_ACCESS_TOKEN: "tok", DIGITALOCEAN_API_TOKEN: "labs123" },
     });
     expect(res.status).toBe(0);
-    const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("--context myctx");
-    expect(args).not.toContain("-t");
-    expect(args).not.toContain("tok");
-    expect(args).not.toContain("labs123");
+    const argv = capturedArgv(capture);
+    expect(argv).toContain("--context");
+    expect(argv).toContain("myctx");
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain("tok");
+    expect(argv).not.toContain("labs123");
   });
 
   it("database create unknown flag exits 2 with VALIDATION_ERROR", () => {

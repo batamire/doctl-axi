@@ -1,9 +1,54 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, chmodSync, rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { decode } from "@toon-format/toon";
-import { makeFakeDoctl, makeFakeDoctlWithExit, runCli } from "./helpers.js";
+import {
+  BIN,
+  capturedArgv,
+  capturedEnvToken,
+  makeFakeDoctl,
+  runCli,
+  runCliNoDoctl,
+} from "./helpers.js";
+
+function runCliSpawningStdin(
+  args: string[],
+  opts: { fakeDir: string; env: Record<string, string | undefined>; write: (stdin: NodeJS.WritableStream) => void; keepOpen?: boolean },
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  const env: Record<string, string> = { ...process.env } as Record<string, string>;
+  for (const [k, v] of Object.entries(opts.env)) {
+    if (v === undefined) delete env[k];
+    else env[k] = v;
+  }
+  env.PATH = `${opts.fakeDir}:${env.PATH}`;
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [BIN, ...args], {
+      cwd: process.cwd(),
+      env,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => (stdout += d));
+    child.stderr.on("data", (d) => (stderr += d));
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("CLI did not exit"));
+    }, 8000);
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      resolve({ status, stdout, stderr });
+    });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    opts.write(child.stdin);
+    if (!opts.keepOpen) child.stdin.end();
+  });
+}
 
 describe("token delivery via child env", () => {
   let tmp: string;
@@ -29,10 +74,11 @@ describe("token delivery via child env", () => {
       stdin: `${token}\n`,
     });
     expect(res.status).toBe(0);
-    const args = readFileSync(capture, "utf-8");
-    expect(args).not.toContain("-t");
-    expect(args).not.toContain(token);
-    expect(readFileSync(`${capture}.env`, "utf-8")).toBe(token);
+    expect(readFileSync(capture, "utf-8")).not.toContain(token);
+    const argv = capturedArgv(capture);
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain(token);
+    expect(capturedEnvToken(capture)).toBe(token);
   });
 
   it("ignores piped non-token stdin", () => {
@@ -46,10 +92,10 @@ describe("token delivery via child env", () => {
     expect(res.status).toBe(2);
     const decoded = decode(res.stdout.trim()) as Record<string, unknown>;
     expect(decoded.code).toBe("AUTH_MISSING");
-    const args = readFileSync(capture, "utf-8");
-    expect(args).not.toContain("-t");
-    expect(args).not.toContain("piped-json");
-    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("");
+    const argv = capturedArgv(capture);
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain("piped-json");
+    expect(capturedEnvToken(capture)).toBe("");
   });
 
   it("--context default still accepts a stdin token via env", () => {
@@ -61,11 +107,12 @@ describe("token delivery via child env", () => {
       stdin: token,
     });
     expect(res.status).toBe(0);
-    const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("--context default");
-    expect(args).not.toContain("-t");
-    expect(args).not.toContain(token);
-    expect(readFileSync(`${capture}.env`, "utf-8")).toBe(token);
+    const argv = capturedArgv(capture);
+    expect(argv).toContain("--context");
+    expect(argv).toContain("default");
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain(token);
+    expect(capturedEnvToken(capture)).toBe(token);
   });
 
   it("named --context does not read a stdin token", () => {
@@ -77,11 +124,45 @@ describe("token delivery via child env", () => {
       stdin: token,
     });
     expect(res.status).toBe(0);
-    const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("--context myctx");
-    expect(args).not.toContain("-t");
-    expect(args).not.toContain(token);
-    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("");
+    const argv = capturedArgv(capture);
+    expect(argv).toContain("--context");
+    expect(argv).toContain("myctx");
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain(token);
+    expect(capturedEnvToken(capture)).toBe("");
+  });
+
+  it("accepts a stdin token written slowly by a producer", async () => {
+    const token = "dop_v1_" + "d".repeat(60);
+    makeFakeDoctl(tmp, "[]", capture);
+    const res = await runCliSpawningStdin(["droplet", "list"], {
+      fakeDir: tmp,
+      env: NO_TOKENS,
+      keepOpen: true,
+      write: (stdin) => {
+        setTimeout(() => {
+          stdin.write(`${token}\n`);
+          stdin.end();
+        }, 250);
+      },
+    });
+    expect(res.status).toBe(0);
+    expect(capturedArgv(capture)).not.toContain("-t");
+    expect(capturedEnvToken(capture)).toBe(token);
+  });
+
+  it("accepts a token-shaped blob even when stdin stays open without EOF", async () => {
+    const token = "dop_v1_" + "e".repeat(60);
+    makeFakeDoctl(tmp, "[]", capture);
+    const res = await runCliSpawningStdin(["droplet", "list"], {
+      fakeDir: tmp,
+      env: NO_TOKENS,
+      keepOpen: true,
+      write: (stdin) => stdin.write(token),
+    });
+    expect(res.status).toBe(0);
+    expect(capturedArgv(capture)).not.toContain("-t");
+    expect(capturedEnvToken(capture)).toBe(token);
   });
 
   it("dashboard's eight fetches carry no token in argv", () => {
@@ -99,17 +180,37 @@ describe("token delivery via child env", () => {
     const lines = readFileSync(capture, "utf-8").trim().split("\n");
     expect(lines).toHaveLength(8);
     for (const line of lines) {
-      expect(line).not.toContain("-t");
-      expect(line).not.toContain("secret-token");
+      const tokens = line.split(/\s+/);
+      expect(tokens).not.toContain("-t");
+      expect(tokens).not.toContain("secret-token");
     }
     const envLines = readFileSync(`${capture}.env`, "utf-8").trim().split("\n");
     expect(envLines).toEqual(Array(8).fill("secret-token"));
   });
 
-  it("raw surfaces the missing-doctl install hint", () => {
-    makeFakeDoctlWithExit(tmp, JSON.stringify({}), 127);
-    const res = runCli(["raw", "account", "get"], {
-      fakeDir: tmp,
+  it("raw surfaces the missing-doctl install hint on a real ENOENT", () => {
+    const res = runCliNoDoctl(["raw", "account", "get"], {
+      env: { DIGITALOCEAN_ACCESS_TOKEN: "tok", DIGITALOCEAN_API_TOKEN: undefined },
+    });
+    expect(res.status).toBe(1);
+    const decoded = decode(res.stdout.trim()) as Record<string, unknown>;
+    expect(decoded.code).toBe("UNKNOWN");
+    expect(String(decoded.error)).toContain("doctl is not installed");
+    const help = (decoded.help as string[] | undefined)?.join(" ") ?? "";
+    expect(help).toContain("Install doctl");
+  });
+
+  it("normal commands surface the missing-doctl install hint on a real ENOENT", () => {
+    const res = runCliNoDoctl(["droplet", "list"], {
+      env: { DIGITALOCEAN_ACCESS_TOKEN: "tok", DIGITALOCEAN_API_TOKEN: undefined },
+    });
+    expect(res.status).toBe(1);
+    const decoded = decode(res.stdout.trim()) as Record<string, unknown>;
+    expect(String(decoded.error)).toContain("doctl is not installed");
+  });
+
+  it("dashboard surfaces the missing-doctl install hint instead of empty placeholders", () => {
+    const res = runCliNoDoctl([], {
       env: { DIGITALOCEAN_ACCESS_TOKEN: "tok", DIGITALOCEAN_API_TOKEN: undefined },
     });
     expect(res.status).toBe(1);
