@@ -60,9 +60,10 @@ describe("-h parity", () => {
   });
 
   it("unknown flags still fail validation with exit 2", async () => {
-    const res = await runCli(["droplet", "--not-a-flag"], NO_CREDS);
+    const res = await runCli(["droplet", "list", "--not-a-flag"], NO_CREDS);
     expect(res.status).toBe(2);
     expect(res.stdout).toContain("VALIDATION_ERROR");
+    expect(res.stdout).toContain("Unknown flag");
   });
 
   it("help output advertises -h next to --help", async () => {
