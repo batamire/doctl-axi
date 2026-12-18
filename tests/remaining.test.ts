@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { decode } from "@toon-format/toon";
-import { makeFakeDoctl, makeFakeDoctlWithExit, runCli } from "./helpers.js";
+import { capturedArgv, capturedEnvToken, makeFakeDoctl, makeFakeDoctlWithExit, runCli } from "./helpers.js";
 
 
 describe("remaining nouns CLI seam", () => {
@@ -39,9 +39,11 @@ describe("remaining nouns CLI seam", () => {
     const help = (decoded.help as string[]).join(" ");
     expect(help).toContain("volume get");
     expect(help).toContain("--full");
-    const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("compute volume list");
-    expect(args).toContain("-t tok");
+    const argv = capturedArgv(capture);
+    expect(argv).toEqual(expect.arrayContaining(["compute", "volume", "list"]));
+    expect(argv).not.toContain("-t");
+    expect(argv).not.toContain("tok");
+    expect(capturedEnvToken(capture)).toBe("tok");
   });
 
   it("volume list prints 0 volumes definitive empty, exit 0", () => {
