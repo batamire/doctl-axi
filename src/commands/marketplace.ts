@@ -5,20 +5,25 @@ import { projectFields } from "../lib/mappers/common.js";
 import { toMarketplaceToon } from "../lib/mappers/marketplace.js";
 import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FIELDS = ["slug", "name", "type"];
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
-export const MARKETPLACE_HELP = encode({
+export const MARKETPLACE_FLAG_SPECS: Record<string, string[]> = {
+  list: ALLOWED_FLAGS,
+};
+
+export const MARKETPLACE_HELP = familyHelp({
   command: "marketplace",
   description: "List DigitalOcean marketplace (1-click) offerings",
   usage: "doctl-axi marketplace <subcommand> [flags]",
   subcommands: { list: "List marketplace offerings" },
-  flags: {
+  flagSpecs: MARKETPLACE_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation",
     "--fields": "Comma-separated fields to display (slug,name,type)",
-    "--context": "doctl context name",
   },
   examples: ["doctl-axi marketplace list", "doctl-axi marketplace list --fields slug,name"],
 });

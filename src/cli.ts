@@ -46,9 +46,9 @@ export const TOP_HELP = encode({
     raw: "Escape hatch — forward args verbatim to doctl",
   },
   flags: {
-    "--full": "Disable truncation (show complete field values)",
-    "--fields": "Comma-separated fields to display",
-    "--context": "doctl context name",
+    "--full": "Disable truncation (resource commands; not setup)",
+    "--fields": "Comma-separated fields (list/get commands; not setup, account, balance, or raw)",
+    "--context": "doctl context name (place after the command)",
     "--help": "Show help for a command",
     "--version": "Show version",
   },

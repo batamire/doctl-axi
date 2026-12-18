@@ -5,12 +5,18 @@ import { projectFields } from "../lib/mappers/common.js";
 import { toInsightToon } from "../lib/mappers/insight.js";
 import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FIELDS = ["id", "name", "status", "target"];
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
-export const INSIGHT_HELP = encode({
+export const INSIGHT_FLAG_SPECS: Record<string, string[]> = {
+  "uptime list": ALLOWED_FLAGS,
+  "uptime get": ALLOWED_FLAGS,
+};
+
+export const INSIGHT_HELP = familyHelp({
   command: "insight",
   description: "Manage insight / uptime checks",
   usage: "doctl-axi insight <subcommand> [flags]",
@@ -18,10 +24,10 @@ export const INSIGHT_HELP = encode({
     "uptime list": "List uptime checks",
     "uptime get": "Get an uptime check by id",
   },
-  flags: {
+  flagSpecs: INSIGHT_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation",
     "--fields": "Comma-separated fields to display (id,name,status,target)",
-    "--context": "doctl context name",
   },
   examples: ["doctl-axi insight uptime list", "doctl-axi insight uptime list --fields id,name"],
 });

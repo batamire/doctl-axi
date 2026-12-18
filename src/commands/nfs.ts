@@ -5,20 +5,26 @@ import { projectFields } from "../lib/mappers/common.js";
 import { toNfsToon } from "../lib/mappers/nfs.js";
 import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FIELDS = ["id", "name", "region", "status"];
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
-export const NFS_HELP = encode({
+export const NFS_FLAG_SPECS: Record<string, string[]> = {
+  list: ALLOWED_FLAGS,
+  get: ALLOWED_FLAGS,
+};
+
+export const NFS_HELP = familyHelp({
   command: "nfs",
   description: "Manage NFS file shares",
   usage: "doctl-axi nfs <subcommand> [flags]",
   subcommands: { list: "List NFS shares", get: "Get an NFS share by id" },
-  flags: {
+  flagSpecs: NFS_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation (show complete field values)",
     "--fields": "Comma-separated fields to display (id,name,region,status)",
-    "--context": "doctl context name",
   },
   examples: ["doctl-axi nfs list", "doctl-axi nfs list --fields id,name", "doctl-axi nfs get <id>"],
 });

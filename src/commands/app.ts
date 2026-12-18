@@ -5,14 +5,27 @@ import { projectFields, truncateField } from "../lib/mappers/common.js";
 import { toAppToon, toAppDeploymentToon } from "../lib/mappers/app.js";
 import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FIELDS = ["id", "name", "region", "phase", "activeDeployment", "activeDeploymentPhase", "components"];
 const ALLOWED_FIELDS_DEPLOY = ["id", "phase", "cause", "progress"];
 // logs accept their own flags (--type, --tail, ...); unknown flags still error
-const LOG_FLAGS = ["--full", "--fields", "--type", "--tail", "--deployment", "--follow", "--no-prefix", "--event-id", "--job-invocation", "--context"];
+const LOG_FLAGS = ["--full", "--fields", "--type", "--tail", "--deployment", "--follow", "--no-prefix", "--event-id", "--job-invocation"];
 
 const ALLOWED_FLAGS = ["--full", "--fields", "--spec"];
-export const APP_HELP = encode({
+
+export const APP_FLAG_SPECS: Record<string, string[]> = {
+  list: ALLOWED_FLAGS,
+  get: ["--full", "--fields"],
+  create: ["--full", "--spec"],
+  update: ["--full", "--spec"],
+  delete: [],
+  "list-deployments": ["--full", "--fields"],
+  "get-deployment": ["--full"],
+  "create-deployment": ["--full"],
+  logs: LOG_FLAGS,
+};
+export const APP_HELP = familyHelp({
   command: "app",
   description: "Manage App Platform applications",
   usage: "doctl-axi app <subcommand> [flags]",
@@ -27,15 +40,18 @@ export const APP_HELP = encode({
     "create-deployment": "Create a deployment",
     logs: "Get logs for an app — doctl-axi app logs <id> [component] [--type build|deploy|run] [--tail N] [--deployment <id>] [--follow]",
   },
-  flags: {
+  flagSpecs: APP_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation (show complete field values)",
-    "--fields": "Comma-separated fields to display (id,name,region,phase,activeDeployment,activeDeploymentPhase,components)",
+    "--fields": "Comma-separated fields to display (apps: id,name,region,phase,activeDeployment,activeDeploymentPhase,components; deployments: id,phase,cause,progress; logs accept it for consistency)",
+    "--spec": "App spec argument (create/update)",
     "--type": "Log type for app logs: build|deploy|run (default run)",
     "--tail": "Number of log lines from end (default -1 all)",
     "--deployment": "Deployment ID for logs",
     "--follow": "Follow logs as emitted",
     "--no-prefix": "Remove component prefix from logs",
-    "--context": "doctl context name",
+    "--event-id": "Deployment event ID for logs",
+    "--job-invocation": "Job invocation ID for logs",
   },
   examples: [
     "doctl-axi app list",
@@ -122,7 +138,7 @@ async function appList(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
 async function appGet(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return APP_HELP;
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ALLOWED_FLAGS, "Run `doctl-axi app get --help` for available flags");
+  rejectUnknownFlags(args, APP_FLAG_SPECS.get, "Run `doctl-axi app get --help` for available flags");
   const full = takeBoolFlag(args, "--full");
   const fieldsArg = takeFlagValue(args, "--fields");
   // allow --fields for get as well? validate if present
@@ -148,7 +164,7 @@ async function appGet(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
 async function appCreate(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return APP_HELP;
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ALLOWED_FLAGS, "Run `doctl-axi app create --help` for available flags");
+  rejectUnknownFlags(args, APP_FLAG_SPECS.create, "Run `doctl-axi app create --help` for available flags");
   const full = takeBoolFlag(args, "--full");
   takeFlagValue(args, "--spec");
   const leftoverFlags = args.filter((a) => a.startsWith("-"));
@@ -166,7 +182,7 @@ async function appCreate(rawArgs: string[], ctx?: DoctlContext): Promise<string>
 async function appUpdate(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return APP_HELP;
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ALLOWED_FLAGS, "Run `doctl-axi app update --help` for available flags");
+  rejectUnknownFlags(args, APP_FLAG_SPECS.update, "Run `doctl-axi app update --help` for available flags");
   const full = takeBoolFlag(args, "--full");
   takeFlagValue(args, "--spec");
   const id = args[0];
@@ -181,7 +197,7 @@ async function appUpdate(rawArgs: string[], ctx?: DoctlContext): Promise<string>
 async function appDelete(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return APP_HELP;
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ALLOWED_FLAGS, "Run `doctl-axi app delete --help` for available flags");
+  rejectUnknownFlags(args, APP_FLAG_SPECS.delete, "Run `doctl-axi app delete --help` for available flags");
   const id = args[0];
   if (!id) throw new AxiError("Missing id for app delete", "VALIDATION_ERROR", ["Usage: doctl-axi app delete <id>"]);
   if (args.length > 1) throw new AxiError(`Unexpected argument: ${args[1]}`, "VALIDATION_ERROR", ["Run `doctl-axi app delete --help`"]);
@@ -193,7 +209,7 @@ async function appDelete(rawArgs: string[], ctx?: DoctlContext): Promise<string>
 async function appListDeployments(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return APP_HELP;
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ALLOWED_FLAGS, "Run `doctl-axi app list-deployments --help` for available flags");
+  rejectUnknownFlags(args, APP_FLAG_SPECS["list-deployments"], "Run `doctl-axi app list-deployments --help` for available flags");
   const full = takeBoolFlag(args, "--full");
   const fieldsArg = takeFlagValue(args, "--fields");
   let fields: string[] | null = null;
@@ -216,7 +232,7 @@ async function appListDeployments(rawArgs: string[], ctx?: DoctlContext): Promis
 async function appGetDeployment(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return APP_HELP;
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ALLOWED_FLAGS, "Run `doctl-axi app get-deployment --help` for available flags");
+  rejectUnknownFlags(args, APP_FLAG_SPECS["get-deployment"], "Run `doctl-axi app get-deployment --help` for available flags");
   const full = takeBoolFlag(args, "--full");
   const appId = args[0];
   const depId = args[1];
@@ -231,7 +247,7 @@ async function appGetDeployment(rawArgs: string[], ctx?: DoctlContext): Promise<
 async function appCreateDeployment(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return APP_HELP;
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ALLOWED_FLAGS, "Run `doctl-axi app create-deployment --help` for available flags");
+  rejectUnknownFlags(args, APP_FLAG_SPECS["create-deployment"], "Run `doctl-axi app create-deployment --help` for available flags");
   const full = takeBoolFlag(args, "--full");
   const id = args[0];
   if (!id) throw new AxiError("Missing id for app create-deployment", "VALIDATION_ERROR", ["Usage: doctl-axi app create-deployment <id>"]);

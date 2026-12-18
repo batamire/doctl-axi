@@ -4,20 +4,25 @@ import { doctlJson, unwrapArray } from "../lib/doctl.js";
 import { projectFields } from "../lib/mappers/common.js";
 import { toDedicatedInferenceToon } from "../lib/mappers/dedicated-inference.js";import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FIELDS = ["id", "name", "region", "status"];
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
-export const DEDICATED_INFERENCE_HELP = encode({
+export const DEDICATED_INFERENCE_FLAG_SPECS: Record<string, string[]> = {
+  list: ALLOWED_FLAGS,
+};
+
+export const DEDICATED_INFERENCE_HELP = familyHelp({
   command: "dedicated-inference",
   description: "Manage dedicated inference resources",
   usage: "doctl-axi dedicated-inference <subcommand> [flags]",
   subcommands: { list: "List dedicated inference deployments" },
-  flags: {
+  flagSpecs: DEDICATED_INFERENCE_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation",
     "--fields": "Comma-separated fields to display (id,name,region,status)",
-    "--context": "doctl context name",
   },
   examples: ["doctl-axi dedicated-inference list", "doctl-axi dedicated-inference list --fields id,name"],
 });

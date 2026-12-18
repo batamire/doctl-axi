@@ -5,20 +5,25 @@ import { projectFields } from "../lib/mappers/common.js";
 import { toRegionToon } from "../lib/mappers/region.js";
 import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FIELDS = ["slug", "name", "available"];
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
-export const REGION_HELP = encode({
+export const REGION_FLAG_SPECS: Record<string, string[]> = {
+  list: ALLOWED_FLAGS,
+};
+
+export const REGION_HELP = familyHelp({
   command: "region",
   description: "List available DigitalOcean regions",
   usage: "doctl-axi region <subcommand> [flags]",
   subcommands: { list: "List regions" },
-  flags: {
+  flagSpecs: REGION_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation",
     "--fields": "Comma-separated fields to display (slug,name,available)",
-    "--context": "doctl context name",
   },
   examples: ["doctl-axi region list", "doctl-axi region list --fields slug,name"],
 });

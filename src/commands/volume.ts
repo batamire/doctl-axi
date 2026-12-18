@@ -5,12 +5,18 @@ import { projectFields } from "../lib/mappers/common.js";
 import { toVolumeToon } from "../lib/mappers/volume.js";
 import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FIELDS = ["id", "name", "region", "size", "status"];
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
-export const VOLUME_HELP = encode({
+export const VOLUME_FLAG_SPECS: Record<string, string[]> = {
+  list: ALLOWED_FLAGS,
+  get: ALLOWED_FLAGS,
+};
+
+export const VOLUME_HELP = familyHelp({
   command: "volume",
   description: "Manage block storage volumes",
   usage: "doctl-axi volume <subcommand> [flags]",
@@ -18,10 +24,10 @@ export const VOLUME_HELP = encode({
     list: "List volumes",
     get: "Get a volume by id",
   },
-  flags: {
+  flagSpecs: VOLUME_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation (show complete field values)",
     "--fields": "Comma-separated fields to display (id,name,region,size,status)",
-    "--context": "doctl context name",
   },
   examples: [
     "doctl-axi volume list",

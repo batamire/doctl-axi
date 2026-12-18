@@ -4,13 +4,19 @@ import { doctlJson } from "../lib/doctl.js";
 import { toAccountToon } from "../lib/mappers/account.js";
 import { encode } from "@toon-format/toon";
 import { rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
-export const ACCOUNT_HELP = encode({
+export const ACCOUNT_FLAG_SPECS: Record<string, string[]> = {
+  get: ["--full"],
+};
+
+export const ACCOUNT_HELP = familyHelp({
   command: "account",
   description: "Get DigitalOcean account information",
   usage: "doctl-axi account <subcommand> [flags]",
   subcommands: { get: "Get account details" },
-  flags: { "--context": "doctl context name", "--full": "Disable truncation" },
+  flagSpecs: ACCOUNT_FLAG_SPECS,
+  flagDocs: { "--full": "Disable truncation" },
   examples: ["doctl-axi account get", "doctl-axi account get --context my-team"],
 });
 
@@ -27,7 +33,7 @@ export async function accountCommand(args: string[], ctx?: DoctlContext): Promis
 
 async function accountGet(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return ACCOUNT_HELP;
-  rejectUnknownFlags(rawArgs, ["--full"], "Run `doctl-axi account get --help`");
+  rejectUnknownFlags(rawArgs, ACCOUNT_FLAG_SPECS.get, "Run `doctl-axi account get --help`");
   const args = [...rawArgs];
   const full = takeBoolFlag(args, "--full");
   if (args.length > 0) throw new AxiError(`Unexpected argument: ${args[0]}`, "VALIDATION_ERROR", ["Run `doctl-axi account get --help`"]);
