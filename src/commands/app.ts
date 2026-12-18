@@ -12,13 +12,13 @@ const ALLOWED_FIELDS_DEPLOY = ["id", "phase", "cause", "progress"];
 // logs accept their own flags (--type, --tail, ...); unknown flags still error
 const LOG_FLAGS = ["--full", "--fields", "--type", "--tail", "--deployment", "--follow", "--no-prefix", "--event-id", "--job-invocation"];
 
-const ALLOWED_FLAGS = ["--full", "--fields", "--spec"];
+const ALLOWED_FLAGS = ["--full", "--fields"];
 
 export const APP_FLAG_SPECS: Record<string, string[]> = {
   list: ALLOWED_FLAGS,
   get: ["--full", "--fields"],
-  create: ["--full", "--spec"],
-  update: ["--full", "--spec"],
+  create: ["--full"],
+  update: ["--full"],
   delete: [],
   "list-deployments": ["--full", "--fields"],
   "get-deployment": ["--full"],
@@ -44,7 +44,6 @@ export const APP_HELP = familyHelp({
   flagDocs: {
     "--full": "Disable truncation (show complete field values)",
     "--fields": "Comma-separated fields to display (apps: id,name,region,phase,activeDeployment,activeDeploymentPhase,components; deployments: id,phase,cause,progress; logs accept it for consistency)",
-    "--spec": "App spec argument (create/update)",
     "--type": "Log type for app logs: build|deploy|run (default run)",
     "--tail": "Number of log lines from end (default -1 all)",
     "--deployment": "Deployment ID for logs",
@@ -108,8 +107,6 @@ async function appList(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   const args = [...rawArgs];
   const full = takeBoolFlag(args, "--full");
   const fieldsArg = takeFlagValue(args, "--fields");
-  // take optional --spec that may be left? not for list
-  takeFlagValue(args, "--spec");
 
   if (args.length > 0) {
     throw new AxiError(`Unexpected argument: ${args[0]}`, "VALIDATION_ERROR", [
@@ -166,7 +163,6 @@ async function appCreate(rawArgs: string[], ctx?: DoctlContext): Promise<string>
   const args = [...rawArgs];
   rejectUnknownFlags(args, APP_FLAG_SPECS.create, "Run `doctl-axi app create --help` for available flags");
   const full = takeBoolFlag(args, "--full");
-  takeFlagValue(args, "--spec");
   const leftoverFlags = args.filter((a) => a.startsWith("-"));
   if (leftoverFlags.length > 0) throw new AxiError(`Unknown flag: ${leftoverFlags[0]}`, "VALIDATION_ERROR", ["Run `doctl-axi app create --help`"]);
   // create may have no positional id; ignore leftover args? but if args remains treat as spec path? ignore
@@ -184,7 +180,6 @@ async function appUpdate(rawArgs: string[], ctx?: DoctlContext): Promise<string>
   const args = [...rawArgs];
   rejectUnknownFlags(args, APP_FLAG_SPECS.update, "Run `doctl-axi app update --help` for available flags");
   const full = takeBoolFlag(args, "--full");
-  takeFlagValue(args, "--spec");
   const id = args[0];
   if (!id) throw new AxiError("Missing id for app update", "VALIDATION_ERROR", ["Usage: doctl-axi app update <id>"]);
   if (args.length > 1) throw new AxiError(`Unexpected argument: ${args[1]}`, "VALIDATION_ERROR", ["Run `doctl-axi app update --help`"]);

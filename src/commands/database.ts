@@ -36,8 +36,6 @@ export const DATABASE_FLAG_SPECS: Record<string, string[]> = {
   user: ALLOWED_FLAGS,
   topic: ALLOWED_FLAGS,
   pool: ALLOWED_FLAGS,
-  config: ["--full"],
-  firewall: ["--full"],
 };
 
 
@@ -53,8 +51,8 @@ export const DATABASE_HELP = familyHelp({
     user: "Manage database users (list|get|create|delete)",
     topic: "Manage Kafka topics (list|get|create|delete)",
     pool: "Manage connection pools (list|get|create|delete)",
-    config: "Manage database configuration",
-    firewall: "Manage database firewalls",
+    config: "Manage database configuration (open-ended: flags are forwarded or ignored)",
+    firewall: "Manage database firewalls (open-ended: flags are forwarded)",
   },
   flagSpecs: DATABASE_FLAG_SPECS,
   flagDocs: {

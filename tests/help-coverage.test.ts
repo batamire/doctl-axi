@@ -121,6 +121,20 @@ describe("family help completeness", () => {
     expect(res.status).toBe(0);
     expect(res.stdout).toContain("not setup");
   });
+
+  it("open-ended subcommands are excluded from specs but remain in help", async () => {
+    const open: { family: string; labels: string[] }[] = [
+      { family: "database", labels: ["config", "firewall"] },
+      { family: "kubernetes", labels: ["node-pool create"] },
+    ];
+    for (const { family, labels } of open) {
+      const entry = FAMILIES.find((f) => f.name === family)!;
+      for (const label of labels) {
+        expect(Object.keys(entry.specs), `${family} ${label} must be excluded from specs`).not.toContain(label);
+        expect(entry.help).toContain(label);
+      }
+    }
+  });
 });
 
 describe("runtime flag smoke per family", () => {
@@ -179,4 +193,61 @@ describe("runtime flag smoke per family", () => {
     expect(res.status).toBe(2);
     expect(res.stdout).toContain("VALIDATION_ERROR");
   });
+});
+
+describe("spec <-> parser alignment probe", () => {
+  const VALUE_FLAGS = new Set([
+    "--fields",
+    "--type",
+    "--tail",
+    "--deployment",
+    "--event-id",
+    "--job-invocation",
+    "--region",
+    "--size",
+    "--image",
+    "--ssh-keys",
+    "--tag-names",
+    "--snapshot-name",
+    "--name",
+    "--version",
+    "--vpc-uuid",
+    "--node-pool",
+    "--tag",
+    "--maintenance-window",
+    "--engine",
+    "--num-nodes",
+    "--private-network-uuid",
+    "--storage-size-mib",
+    "--registry",
+  ]);
+
+  let tmp: string;
+  beforeEach(() => {
+    tmp = mkdtempSync(join(tmpdir(), "doctl-axi-probe-"));
+    makeFakeDoctl(tmp, "{}");
+  });
+  afterEach(() => {
+    rmSync(tmp, { recursive: true, force: true });
+  });
+
+  for (const { name, specs } of FAMILIES.filter((f) => f.name !== "docs")) {
+    it(`${name}: every FLAG_SPECS pair passes flag validation`, () => {
+      const opts = {
+        fakeDir: tmp,
+        homeDir: tmp,
+        env: { DIGITALOCEAN_ACCESS_TOKEN: "tok", DIGITALOCEAN_API_TOKEN: undefined },
+      };
+      for (const [label, flags] of Object.entries(specs)) {
+        const tokens = name === "network" ? [name, ...label.split(" "), "list"] : [name, ...label.split(" ")];
+        for (const flag of flags) {
+          const flagArgs = VALUE_FLAGS.has(flag) ? [flag, flag === "--fields" ? "name" : "x"] : [flag];
+          const res = runCli([...tokens, ...flagArgs], opts);
+          const out = res.stdout + res.stderr;
+          expect(out, `${name} ${label} ${flag}`).not.toMatch(/Unknown flag|Duplicate flag|Missing value/);
+          expect([0, 2], `${name} ${label} ${flag}`).toContain(res.status);
+        }
+      }
+    });
+  }
 });

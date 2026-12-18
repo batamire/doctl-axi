@@ -38,7 +38,6 @@ export const KUBERNETES_FLAG_SPECS: Record<string, string[]> = {
   "cluster kubeconfig": FULL_ONLY,
   "node-pool list": ALLOWED_FLAGS,
   "node-pool get": FULL_ONLY,
-  "node-pool create": FULL_ONLY,
   "node-pool delete": NO_FLAGS,
 };
 
@@ -55,13 +54,13 @@ export const KUBERNETES_HELP = familyHelp({
     "cluster kubeconfig": "Get kubeconfig for a cluster",
     "node-pool list": "List node pools for a cluster",
     "node-pool get": "Get a node pool",
-    "node-pool create": "Create a node pool (remaining doctl flags forwarded)",
+    "node-pool create": "Create a node pool (open-ended: remaining doctl flags forwarded)",
     "node-pool delete": "Delete a node pool",
   },
   flagSpecs: KUBERNETES_FLAG_SPECS,
   flagDocs: {
     "--full": "Disable truncation (show complete field values)",
-    "--fields": "Comma-separated fields to display (id,name,region,status)",
+    "--fields": "Comma-separated fields to display (clusters: id,name,region,status; node pools: id,name,size,count,status)",
     "--name": "Cluster name (create)",
     "--region": "Region slug (create)",
     "--version": "Kubernetes version (create)",
