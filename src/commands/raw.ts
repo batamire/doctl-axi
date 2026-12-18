@@ -3,15 +3,14 @@ import { doctlRaw, mapDoctlError } from "../lib/doctl.js";
 import { truncateField } from "../lib/mappers/common.js";
 import { encode } from "@toon-format/toon";
 import { takeBoolFlag, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
-export const RAW_HELP = encode({
+export const RAW_HELP = familyHelp({
   command: "raw",
   description: "Escape hatch — forward args verbatim to doctl (wraps --output json → TOON)",
   usage: "doctl-axi raw <doctl args…> [flags]",
-  subcommands: {},
   flags: {
-    "--full": "Disable truncation (show complete field values)",
-    "--context": "doctl context name",
+    "--full": "Disable truncation for text output (JSON output is always complete)",
   },
   examples: [
     "doctl-axi raw apps get f7d52b32-ffa1-4382-8d2b-eed0a4e1ca50 --format ActiveDeploymentPhase",
@@ -69,12 +68,7 @@ export async function rawCommand(rawArgs: string[], ctx?: DoctlContext): Promise
   }
 
   if (parsed !== null) {
-    // Return parsed JSON directly as TOON — preserves structure for jq-like use
-    // Apply truncation only to large string values when not --full
-    if (!full && typeof parsed === "object" && parsed !== null) {
-      // Shallow truncation for raw: stringify large strings via truncateField
-      return encode({ result: parsed, help: ["doctl-axi raw --help"] });
-    }
+    // Parsed JSON is returned as a TOON structure; --full applies to text only.
     return encode({ result: parsed, help: ["doctl-axi raw --help"] });
   }
 

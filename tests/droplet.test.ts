@@ -343,6 +343,18 @@ describe("doctl-axi droplet get/create/delete CLI seam", () => {
     expect(args).toContain("compute droplet delete 42 --force");
   });
 
+  it("delete with explicit --force still forwards exactly one --force", () => {
+    makeFakeDoctl(tmp, "{}", capture);
+    const res = runCli(["droplet", "delete", "42", "--force"], {
+      fakeDir: tmp,
+      env: { DIGITALOCEAN_ACCESS_TOKEN: "tok" },
+    });
+    expect(res.status).toBe(0);
+    const argv = capturedArgv(capture);
+    expect(argv.filter((a) => a === "--force")).toHaveLength(1);
+    expect(argv).toEqual(expect.arrayContaining(["compute", "droplet", "delete", "42"]));
+  });
+
   it("delete against upstream 404 exits 0 with already_deleted", () => {
     makeFakeDoctlWithExit(
       tmp,

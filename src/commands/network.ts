@@ -5,11 +5,24 @@ import { projectFields } from "../lib/mappers/common.js";
 import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
 import { suggest } from "../lib/suggestions.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
+export const NETWORK_FLAG_SPECS: Record<string, string[]> = {
+  domain: ALLOWED_FLAGS,
+  record: ALLOWED_FLAGS,
+  certificate: ALLOWED_FLAGS,
+  firewall: ALLOWED_FLAGS,
+  "load-balancer": ALLOWED_FLAGS,
+  vpc: ALLOWED_FLAGS,
+  peering: ALLOWED_FLAGS,
+  cdn: ALLOWED_FLAGS,
+  "reserved-ip": ALLOWED_FLAGS,
+};
 
-export const NETWORK_HELP = encode({
+
+export const NETWORK_HELP = familyHelp({
   command: "network",
   description: "Manage Network resources (domains, firewalls, VPCs, etc.)",
   usage: "doctl-axi network <subcommand> <verb> [args] [flags]",
@@ -30,11 +43,10 @@ export const NETWORK_HELP = encode({
     create: "Create a resource",
     delete: "Delete a resource",
   },
-  flags: {
+  flagSpecs: NETWORK_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation (show complete field values)",
-    "--fields": "Comma-separated fields to display",
-    "--context": "doctl context name",
-    "--help": "Show help for a command",
+    "--fields": "Comma-separated fields to display (resource-specific)",
   },
   examples: [
     "doctl-axi network domain list",

@@ -5,6 +5,7 @@ import { projectFields } from "../lib/mappers/common.js";
 import { toRegistryRepositoryToon, toRegistryTagToon, toRegistryManifestToon, toRegistryGCToon } from "../lib/mappers/registry.js";
 import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 const ALLOWED_REPO_FIELDS = ["name", "registry", "tagCount", "manifestCount"];
 const ALLOWED_TAG_FIELDS = ["repository", "tag", "digest", "updatedAt"];
 const ALLOWED_MANIFEST_FIELDS = ["repository", "digest", "tags", "size"];
@@ -12,7 +13,23 @@ const ALLOWED_GC_FIELDS = ["id", "registry", "status", "blobsDeleted"];
 
 const ALLOWED_FLAGS = ["--full", "--fields", "--registry"];
 
-export const REGISTRY_HELP = encode({
+const TAG_GET_FLAGS = ["--full", "--registry"];
+const GC_LIST_FLAGS = ["--full", "--fields"];
+const FULL_ONLY = ["--full"];
+const NO_FLAGS: string[] = [];
+
+export const REGISTRY_FLAG_SPECS: Record<string, string[]> = {
+  "repository list": ALLOWED_FLAGS,
+  "tag list": ALLOWED_FLAGS,
+  "tag get": TAG_GET_FLAGS,
+  "manifest list": ALLOWED_FLAGS,
+  "garbage-collection list": GC_LIST_FLAGS,
+  "garbage-collection get": FULL_ONLY,
+  "garbage-collection create": FULL_ONLY,
+  "garbage-collection delete": NO_FLAGS,
+};
+
+export const REGISTRY_HELP = familyHelp({
   command: "registry",
   description: "Manage Container Registry",
   usage: "doctl-axi registry <subcommand> [flags]",
@@ -26,10 +43,10 @@ export const REGISTRY_HELP = encode({
     "garbage-collection create": "Start garbage collection",
     "garbage-collection delete": "Cancel garbage collection",
   },
-  flags: {
+  flagSpecs: REGISTRY_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation (show complete field values)",
-    "--fields": "Comma-separated fields to display",
-    "--context": "doctl context name",
+    "--fields": "Comma-separated fields to display (repository, tag, manifest, or garbage-collection fields)",
     "--registry": "Registry name",
   },
   examples: [
@@ -162,7 +179,7 @@ async function registryTagList(rawArgs: string[], ctx?: DoctlContext): Promise<s
 
 async function registryTagGet(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return REGISTRY_HELP;
-  rejectUnknownFlags(rawArgs, ALLOWED_FLAGS, "Run `doctl-axi registry tag get --help` for available flags");
+  rejectUnknownFlags(rawArgs, TAG_GET_FLAGS, "Run `doctl-axi registry tag get --help` for available flags");
   const args = [...rawArgs];
   const full = takeBoolFlag(args, "--full");
   const registryFlag = takeFlagValue(args, "--registry");
@@ -222,7 +239,7 @@ async function registryManifestList(rawArgs: string[], ctx?: DoctlContext): Prom
 
 async function registryGCList(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return REGISTRY_HELP;
-  rejectUnknownFlags(rawArgs, ALLOWED_FLAGS, "Run `doctl-axi registry garbage-collection list --help` for available flags");
+  rejectUnknownFlags(rawArgs, GC_LIST_FLAGS, "Run `doctl-axi registry garbage-collection list --help` for available flags");
   const args = [...rawArgs];
   const full = takeBoolFlag(args, "--full");
   const fieldsArg = takeFlagValue(args, "--fields");
@@ -251,7 +268,7 @@ async function registryGCList(rawArgs: string[], ctx?: DoctlContext): Promise<st
 
 async function registryGCGet(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return REGISTRY_HELP;
-  rejectUnknownFlags(rawArgs, ALLOWED_FLAGS, "Run `doctl-axi registry garbage-collection get --help` for available flags");
+  rejectUnknownFlags(rawArgs, FULL_ONLY, "Run `doctl-axi registry garbage-collection get --help` for available flags");
   const args = [...rawArgs];
   const full = takeBoolFlag(args, "--full");
   const idOrRegistry = args[0];
@@ -283,7 +300,7 @@ async function registryGCGet(rawArgs: string[], ctx?: DoctlContext): Promise<str
 
 async function registryGCCreate(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return REGISTRY_HELP;
-  rejectUnknownFlags(rawArgs, ALLOWED_FLAGS, "Run `doctl-axi registry garbage-collection create --help` for available flags");
+  rejectUnknownFlags(rawArgs, FULL_ONLY, "Run `doctl-axi registry garbage-collection create --help` for available flags");
   const args = [...rawArgs];
   const full = takeBoolFlag(args, "--full");
   const leftoverFlags = args.filter((a) => a.startsWith("-"));
@@ -300,7 +317,7 @@ async function registryGCCreate(rawArgs: string[], ctx?: DoctlContext): Promise<
 
 async function registryGCDelete(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return REGISTRY_HELP;
-  rejectUnknownFlags(rawArgs, ALLOWED_FLAGS, "Run `doctl-axi registry garbage-collection delete --help` for available flags");
+  rejectUnknownFlags(rawArgs, NO_FLAGS, "Run `doctl-axi registry garbage-collection delete --help` for available flags");
   const args = [...rawArgs];
   const id = args[0];
   if (!id) throw new AxiError("Missing id for registry garbage-collection delete", "VALIDATION_ERROR", ["Usage: doctl-axi registry garbage-collection delete <id>"]);

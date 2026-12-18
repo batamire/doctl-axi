@@ -4,17 +4,23 @@ import { join } from "node:path";
 import { encode } from "@toon-format/toon";
 import { AxiError, installSessionStartHooks } from "axi-sdk-js";
 import { suggest } from "../lib/suggestions.js";
+import { rejectUnknownFlags } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
-export const SETUP_HELP = encode({
+export const SETUP_FLAG_SPECS: Record<string, string[]> = {
+  hooks: ["--check"],
+};
+
+export const SETUP_HELP = familyHelp({
   command: "setup",
   description: "Manage doctl-axi setup including ambient hooks",
   usage: "doctl-axi setup <subcommand> [flags]",
   subcommands: {
     hooks: "Install ambient SessionStart hooks for Claude/Codex/OpenCode",
   },
-  flags: {
+  flagSpecs: SETUP_FLAG_SPECS,
+  flagDocs: {
     "--check": "Verify installed hooks vs expected (report OK or DRIFT)",
-    "--help": "Show help",
   },
   examples: ["doctl-axi setup hooks", "doctl-axi setup hooks --check"],
 });
@@ -101,12 +107,9 @@ export async function setupCommand(args: string[], _context: unknown): Promise<s
   if (rest.includes("--help") || rest.includes("-h")) {
     return SETUP_HELP;
   }
-  // validate flags
-  for (const a of rest) {
-    if (a.startsWith("-") && a !== "--check") {
-      throw new AxiError(`Unknown flag: ${a}`, "VALIDATION_ERROR", ["Run `doctl-axi setup hooks --help`"]);
-    }
-  }
+  // validate flags (also rejects duplicate --check)
+  const hookFlags = rest.filter((a) => a.startsWith("-"));
+  rejectUnknownFlags(hookFlags, SETUP_FLAG_SPECS.hooks, "Run `doctl-axi setup hooks --help` for available flags");
   const check = rest.includes("--check");
   if (check) {
     const { drift, details } = checkHooksDrift();

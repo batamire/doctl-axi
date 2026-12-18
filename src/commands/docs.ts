@@ -4,11 +4,21 @@ import { searchDocs, getDoc, clearDocsCache } from "../lib/docs.js";
 import { projectFields, truncateField } from "../lib/mappers/common.js";
 import { rejectUnknownFlags, takeBoolFlag, takeFlagValue, parseFields } from "../lib/args.js";
 import { suggest } from "../lib/suggestions.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
 
-export const DOCS_HELP = encode({
+export const DOCS_FLAG_SPECS: Record<string, string[]> = {
+  search: ALLOWED_FLAGS,
+  get: ALLOWED_FLAGS,
+  "find-for-service": ALLOWED_FLAGS,
+  "get-quickstart": ALLOWED_FLAGS,
+  troubleshoot: ALLOWED_FLAGS,
+  "get-related": ALLOWED_FLAGS,
+};
+
+export const DOCS_HELP = familyHelp({
   command: "docs",
   description: "Search and fetch DigitalOcean documentation (no token required)",
   usage: "doctl-axi docs <subcommand> [args] [flags]",
@@ -20,13 +30,13 @@ export const DOCS_HELP = encode({
     troubleshoot: "Fetch troubleshooting guide — doctl-axi docs troubleshoot <path>",
     "get-related": "Find related docs — doctl-axi docs get-related <path>",
   },
-  flags: {
+  flagSpecs: DOCS_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation (show complete field values)",
     "--fields": "Comma-separated fields to display (path,title,excerpt)",
-    "--help": "Show help for a command",
   },
   examples: [
-    "doctl-axi docs search \"droplet resize\"",
+    'doctl-axi docs search "droplet resize"',
     "doctl-axi docs get /products/droplets/how-to/resize/",
     "doctl-axi docs search droplets --full",
     "doctl-axi docs find-for-service app-platform",

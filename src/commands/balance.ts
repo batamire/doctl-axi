@@ -4,13 +4,19 @@ import { doctlJson } from "../lib/doctl.js";
 import { encode } from "@toon-format/toon";
 import { toBalanceToon } from "../lib/mappers/balance.js";
 import { rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
-export const BALANCE_HELP = encode({
+export const BALANCE_FLAG_SPECS: Record<string, string[]> = {
+  get: ["--full"],
+};
+
+export const BALANCE_HELP = familyHelp({
   command: "balance",
   description: "Get account balance",
   usage: "doctl-axi balance <subcommand> [flags]",
   subcommands: { get: "Get balance" },
-  flags: { "--context": "doctl context name", "--full": "Disable truncation" },
+  flagSpecs: BALANCE_FLAG_SPECS,
+  flagDocs: { "--full": "Disable truncation" },
   examples: ["doctl-axi balance get", "doctl-axi balance get --full"],
 });
 
@@ -27,7 +33,7 @@ export async function balanceCommand(args: string[], ctx?: DoctlContext): Promis
 
 async function balanceGet(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return BALANCE_HELP;
-  rejectUnknownFlags(rawArgs, ["--full"], "Run `doctl-axi balance get --help`");
+  rejectUnknownFlags(rawArgs, BALANCE_FLAG_SPECS.get, "Run `doctl-axi balance get --help`");
   const args = [...rawArgs];
   const full = takeBoolFlag(args, "--full");
   if (args.length > 0) throw new AxiError(`Unexpected argument: ${args[0]}`, "VALIDATION_ERROR", ["Run `doctl-axi balance get --help`"]);

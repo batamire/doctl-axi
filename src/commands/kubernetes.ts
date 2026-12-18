@@ -6,6 +6,7 @@ import { toKubernetesToon, toNodePoolToon } from "../lib/mappers/kubernetes.js";
 import type { KubernetesRaw, NodePoolRaw } from "../lib/mappers/kubernetes.js";
 import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
@@ -26,8 +27,22 @@ const K8S_CREATE_ALLOWED_FLAGS = [
   "--maintenance-window",
 ];
 
+const FULL_ONLY = ["--full"];
+const NO_FLAGS: string[] = [];
 
-export const KUBERNETES_HELP = encode({
+export const KUBERNETES_FLAG_SPECS: Record<string, string[]> = {
+  "cluster list": ALLOWED_FLAGS,
+  "cluster get": ALLOWED_FLAGS,
+  "cluster create": K8S_CREATE_ALLOWED_FLAGS,
+  "cluster delete": NO_FLAGS,
+  "cluster kubeconfig": FULL_ONLY,
+  "node-pool list": ALLOWED_FLAGS,
+  "node-pool get": FULL_ONLY,
+  "node-pool delete": NO_FLAGS,
+};
+
+
+export const KUBERNETES_HELP = familyHelp({
   command: "kubernetes",
   description: "Manage Kubernetes clusters and node pools",
   usage: "doctl-axi kubernetes <subcommand> [flags]",
@@ -39,13 +54,23 @@ export const KUBERNETES_HELP = encode({
     "cluster kubeconfig": "Get kubeconfig for a cluster",
     "node-pool list": "List node pools for a cluster",
     "node-pool get": "Get a node pool",
-    "node-pool create": "Create a node pool",
+    "node-pool create": "Create a node pool (open-ended: remaining doctl flags forwarded)",
     "node-pool delete": "Delete a node pool",
   },
-  flags: {
+  flagSpecs: KUBERNETES_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation (show complete field values)",
-    "--fields": "Comma-separated fields to display (id,name,region,status)",
-    "--context": "doctl context name",
+    "--fields": "Comma-separated fields to display (clusters: id,name,region,status; node pools: id,name,size,count,status)",
+    "--name": "Cluster name (create)",
+    "--region": "Region slug (create)",
+    "--version": "Kubernetes version (create)",
+    "--vpc-uuid": "VPC UUID (create)",
+    "--node-pool": "Node pool specification (create; repeatable)",
+    "--tag": "Tag for the cluster (create)",
+    "--wait": "Wait for create to finish (create)",
+    "--surge-upgrade": "Enable surge upgrades (create)",
+    "--ha": "Enable high availability (create)",
+    "--maintenance-window": "Maintenance window (create)",
   },
   examples: [
     "doctl-axi kubernetes cluster list",
@@ -202,7 +227,7 @@ async function kubernetesClusterDelete(rawArgs: string[], ctx?: DoctlContext): P
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) {
     return KUBERNETES_HELP;
   }
-  rejectUnknownFlags(rawArgs, ALLOWED_FLAGS, "Run `doctl-axi kubernetes cluster delete --help` for available flags");
+  rejectUnknownFlags(rawArgs, NO_FLAGS, "Run `doctl-axi kubernetes cluster delete --help` for available flags");
   const args = [...rawArgs];
   if (args.length === 0) {
     throw new AxiError("Missing cluster id", "VALIDATION_ERROR", ["Usage: doctl-axi kubernetes cluster delete <id>"]);
@@ -219,7 +244,7 @@ async function kubernetesClusterKubeconfig(rawArgs: string[], ctx?: DoctlContext
     return KUBERNETES_HELP;
   }
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ["--full"], "Run `doctl-axi kubernetes cluster kubeconfig --help` for available flags");
+  rejectUnknownFlags(args, FULL_ONLY, "Run `doctl-axi kubernetes cluster kubeconfig --help` for available flags");
   const full = takeBoolFlag(args, "--full");
   if (args.length === 0) {
     throw new AxiError("Missing cluster id", "VALIDATION_ERROR", ["Usage: doctl-axi kubernetes cluster kubeconfig <id>"]);
@@ -307,7 +332,7 @@ async function nodePoolGet(rawArgs: string[], ctx?: DoctlContext): Promise<strin
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) {
     return KUBERNETES_HELP;
   }
-  rejectUnknownFlags(rawArgs, ALLOWED_FLAGS, "Run `doctl-axi kubernetes node-pool get --help` for available flags");
+  rejectUnknownFlags(rawArgs, FULL_ONLY, "Run `doctl-axi kubernetes node-pool get --help` for available flags");
   const args = [...rawArgs];
   const full = takeBoolFlag(args, "--full");
   if (args.length < 2) {
@@ -344,7 +369,7 @@ async function nodePoolDelete(rawArgs: string[], ctx?: DoctlContext): Promise<st
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) {
     return KUBERNETES_HELP;
   }
-  rejectUnknownFlags(rawArgs, ALLOWED_FLAGS, "Run `doctl-axi kubernetes node-pool delete --help` for available flags");
+  rejectUnknownFlags(rawArgs, NO_FLAGS, "Run `doctl-axi kubernetes node-pool delete --help` for available flags");
   const args = [...rawArgs];
   if (args.length < 2) throw new AxiError("Missing arguments", "VALIDATION_ERROR", ["Usage: doctl-axi kubernetes node-pool delete <cluster-id> <pool-id>"]);
   const clusterId = args[0];

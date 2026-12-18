@@ -5,8 +5,10 @@ import { projectFields } from "../lib/mappers/common.js";
 import { toDropletDetailToon, toDropletToon, type DropletDetailRaw, type DropletRaw } from "../lib/mappers/droplet.js";
 import { encode } from "@toon-format/toon";
 import { rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
+const DELETE_FLAGS = ["--force"];
 
 // Flags forwarded verbatim to `doctl compute droplet create`, in addition to
 // the locally consumed --full.
@@ -41,18 +43,54 @@ const SUBCOMMANDS: Record<string, string> = {
   delete: "Delete a Droplet",
 };
 
+const ACTION_SUBCOMMANDS: Record<string, string> = {
+  reboot: "Reboot a Droplet",
+  "power-cycle": "Power-cycle a Droplet",
+  resize: "Resize a Droplet (--size required; optional --resize-disk)",
+  snapshot: "Snapshot a Droplet (--snapshot-name required)",
+  rebuild: "Rebuild a Droplet from an image (--image required)",
+};
+
 const AVAILABLE = Object.keys(SUBCOMMANDS).join(", ");
 
+function actionFlagSpec(name: string): string[] {
+  const spec = DROPLET_ACTIONS[name];
+  if (!spec) return [];
+  return [...new Set([...(spec.required ? [spec.required] : []), ...spec.allowed])];
+}
 
-export const DROPLET_HELP = encode({
+export const DROPLET_FLAG_SPECS: Record<string, string[]> = {
+  list: ALLOWED_FLAGS,
+  get: ALLOWED_FLAGS,
+  create: CREATE_ALLOWED_FLAGS,
+  delete: DELETE_FLAGS,
+  reboot: actionFlagSpec("reboot"),
+  "power-cycle": actionFlagSpec("power-cycle"),
+  resize: actionFlagSpec("resize"),
+  snapshot: actionFlagSpec("snapshot"),
+  rebuild: actionFlagSpec("rebuild"),
+};
+
+
+export const DROPLET_HELP = familyHelp({
   command: "droplet",
   description: "Manage Droplets (virtual machines)",
   usage: "doctl-axi droplet <subcommand> [flags]",
-  subcommands: { ...SUBCOMMANDS },
-  flags: {
+  subcommands: { ...SUBCOMMANDS, ...ACTION_SUBCOMMANDS },
+  flagSpecs: DROPLET_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation (show complete field values)",
     "--fields": "Comma-separated fields to display (id,name,region,status,size)",
-    "--context": "doctl context name",
+    "--region": "Region slug (create)",
+    "--size": "Droplet size slug (create; required for resize)",
+    "--image": "Image slug/id (create; required for rebuild)",
+    "--ssh-keys": "SSH key identifiers (create)",
+    "--tag-names": "Comma-separated tag names (create)",
+    "--enable-monitoring": "Enable monitoring agent (create)",
+    "--wait": "Wait for create to finish (create)",
+    "--force": "Accepted for compatibility; doctl-axi always passes --force so deletes never prompt",
+    "--resize-disk": "Also resize the disk (resize)",
+    "--snapshot-name": "Snapshot name (required for snapshot)",
   },
   examples: [
     "doctl-axi droplet list",
@@ -193,15 +231,16 @@ async function dropletCreate(rawArgs: string[], ctx?: DoctlContext): Promise<str
 
 async function dropletDelete(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return DROPLET_HELP;
-  rejectUnknownFlags(rawArgs, ["--force"], "Run `doctl-axi droplet delete --help` for available flags");
+  rejectUnknownFlags(rawArgs, DELETE_FLAGS, "Run `doctl-axi droplet delete --help` for available flags");
   const args = [...rawArgs];
-  const hasForce = takeBoolFlag(args, "--force");
+  takeBoolFlag(args, "--force");
   if (args.length === 0) throw new AxiError("Missing droplet id", "VALIDATION_ERROR", ["Usage: doctl-axi droplet delete <id>"]);
   if (args.length > 1) throw new AxiError(`Unexpected argument: ${args[1]}`, "VALIDATION_ERROR", ["Usage: doctl-axi droplet delete <id>"]);
   const id = args[0];
   const base = ["compute", "droplet", "delete", id];
-  // doctl prompts for confirmation unless --force is passed; never hang.
-  if (!hasForce) base.push("--force");
+  // doctl prompts for confirmation unless --force is passed; always pass it so
+  // non-interactive calls never hang. `--force` is accepted for compatibility.
+  base.push("--force");
   const raw = await doctlDelete<unknown>(base, ctx?.context);
   if (raw === null) return encode({ delete: "already_deleted", droplet: id, help: [suggest(ctx, "doctl-axi droplet list")] });
   return encode({ deleted: id, help: [suggest(ctx, "doctl-axi droplet list")] });

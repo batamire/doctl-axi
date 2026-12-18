@@ -4,12 +4,24 @@ import { doctlDelete, doctlJson, unwrapArray } from "../lib/doctl.js";
 import { projectFields } from "../lib/mappers/common.js";
 import { toSpaceKeyToon } from "../lib/mappers/space.js";import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FIELDS = ["name", "accessKey", "created"];
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
-export const SPACE_HELP = encode({
+const FULL_ONLY = ["--full"];
+const NO_FLAGS: string[] = [];
+
+export const SPACE_FLAG_SPECS: Record<string, string[]> = {
+  "key list": ALLOWED_FLAGS,
+  "key get": ALLOWED_FLAGS,
+  "key create": FULL_ONLY,
+  "key update": FULL_ONLY,
+  "key delete": NO_FLAGS,
+};
+
+export const SPACE_HELP = familyHelp({
   command: "space",
   description: "Manage Spaces access keys",
   usage: "doctl-axi space <subcommand> [flags]",
@@ -17,11 +29,13 @@ export const SPACE_HELP = encode({
     "key list": "List Spaces keys",
     "key get": "Get a Spaces key by access key",
     "key create": "Create a Spaces key",
+    "key update": "Update a Spaces key",
+    "key delete": "Delete a Spaces key",
   },
-  flags: {
+  flagSpecs: SPACE_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation (show complete field values)",
     "--fields": "Comma-separated fields to display (name,accessKey,created)",
-    "--context": "doctl context name",
   },
   examples: [
     "doctl-axi space key list",
@@ -110,7 +124,7 @@ async function spaceKeyGet(rawArgs: string[], ctx?: DoctlContext): Promise<strin
 async function spaceKeyCreate(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return SPACE_HELP;
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ALLOWED_FLAGS, "Run `doctl-axi space key create --help` for available flags");
+  rejectUnknownFlags(args, FULL_ONLY, "Run `doctl-axi space key create --help` for available flags");
   const full = takeBoolFlag(args, "--full");
   const name = args[0];
   if (!name) throw new AxiError("Missing name for space key create", "VALIDATION_ERROR", ["Usage: doctl-axi space key create <name>"]);
@@ -124,19 +138,20 @@ async function spaceKeyCreate(rawArgs: string[], ctx?: DoctlContext): Promise<st
 async function spaceKeyUpdate(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return SPACE_HELP;
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ALLOWED_FLAGS, "Run `doctl-axi space key update --help` for available flags");
+  rejectUnknownFlags(args, FULL_ONLY, "Run `doctl-axi space key update --help` for available flags");
+  const full = takeBoolFlag(args, "--full");
   const name = args[0];
   if (!name) throw new AxiError("Missing name for space key update", "VALIDATION_ERROR", ["Usage: doctl-axi space key update <name>"]);
   const raw = await doctlJson<unknown>(["spaces", "keys", "update", name], ctx?.context);
   const obj = raw !== null && typeof raw === "object" && "key" in (raw as Record<string, unknown>) ? ((raw as Record<string, unknown>).key as unknown) : raw;
-  const mapped = toSpaceKeyToon(obj as never, false);
+  const mapped = toSpaceKeyToon(obj as never, full);
   return encode({ space: mapped as unknown as Record<string, unknown>, help: [suggest(ctx, "doctl-axi space key list", "for overview")] });
 }
 
 async function spaceKeyDelete(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return SPACE_HELP;
   const args = [...rawArgs];
-  rejectUnknownFlags(args, ALLOWED_FLAGS, "Run `doctl-axi space key delete --help` for available flags");
+  rejectUnknownFlags(args, NO_FLAGS, "Run `doctl-axi space key delete --help` for available flags");
   const name = args[0];
   if (!name) throw new AxiError("Missing name for space key delete", "VALIDATION_ERROR", ["Usage: doctl-axi space key delete <name>"]);
   const raw = await doctlDelete<unknown>(["spaces", "keys", "delete", name], ctx?.context);

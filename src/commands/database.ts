@@ -6,6 +6,7 @@ import { projectFields } from "../lib/mappers/common.js";
 import type { DatabasePoolRaw, DatabaseRaw, DatabaseTopicRaw, DatabaseUserRaw } from "../lib/mappers/database.js";
 import { encode } from "@toon-format/toon";
 import { parseFields, rejectUnknownFlags, takeBoolFlag, takeFlagValue, type DoctlContext } from "../lib/args.js";
+import { familyHelp } from "../lib/help.js";
 
 const ALLOWED_FLAGS = ["--full", "--fields"];
 
@@ -25,8 +26,20 @@ const CREATE_ALLOWED_FLAGS = [
   "--storage-size-mib",
 ];
 
+const DELETE_FLAGS: string[] = [];
 
-export const DATABASE_HELP = encode({
+export const DATABASE_FLAG_SPECS: Record<string, string[]> = {
+  list: ALLOWED_FLAGS,
+  get: ALLOWED_FLAGS,
+  create: CREATE_ALLOWED_FLAGS,
+  delete: DELETE_FLAGS,
+  user: ALLOWED_FLAGS,
+  topic: ALLOWED_FLAGS,
+  pool: ALLOWED_FLAGS,
+};
+
+
+export const DATABASE_HELP = familyHelp({
   command: "database",
   description: "Manage Database clusters and related resources",
   usage: "doctl-axi database <subcommand> [flags]",
@@ -38,13 +51,23 @@ export const DATABASE_HELP = encode({
     user: "Manage database users (list|get|create|delete)",
     topic: "Manage Kafka topics (list|get|create|delete)",
     pool: "Manage connection pools (list|get|create|delete)",
-    config: "Manage database configuration",
-    firewall: "Manage database firewalls",
+    config: "Manage database configuration (open-ended: flags are forwarded or ignored)",
+    firewall: "Manage database firewalls (open-ended: flags are forwarded)",
   },
-  flags: {
+  flagSpecs: DATABASE_FLAG_SPECS,
+  flagDocs: {
     "--full": "Disable truncation (show complete field values)",
-    "--fields": "Comma-separated fields to display (id,name,engine,version,region,status)",
-    "--context": "doctl context name",
+    "--fields": "Comma-separated fields to display (id,name,engine,version,region,status; user/topic/pool use their own row fields)",
+    "--engine": "Database engine (e.g. pg, mysql, redis, mongodb, kafka)",
+    "--version": "Engine version",
+    "--region": "Region slug",
+    "--size": "Plan size slug",
+    "--num-nodes": "Number of nodes",
+    "--private-network-uuid": "VPC UUID for private networking",
+    "--tag": "Tag for the database (repeatable)",
+    "--maintenance-window": "Maintenance window (day,hh:mm)",
+    "--wait": "Wait for the create operation to finish",
+    "--storage-size-mib": "Storage size in MiB (MongoDB/Redis)",
   },
   examples: [
     "doctl-axi database list",
@@ -156,7 +179,7 @@ async function databaseCreate(rawArgs: string[], ctx?: DoctlContext): Promise<st
 
 async function databaseDelete(rawArgs: string[], ctx?: DoctlContext): Promise<string> {
   if (rawArgs.includes("--help") || rawArgs.includes("-h")) return DATABASE_HELP;
-  rejectUnknownFlags(rawArgs, ALLOWED_FLAGS, "Run `doctl-axi database delete --help` for available flags");
+  rejectUnknownFlags(rawArgs, DELETE_FLAGS, "Run `doctl-axi database delete --help` for available flags");
   const args = [...rawArgs];
   if (args.length === 0) throw new AxiError("Missing database id", "VALIDATION_ERROR", ["Usage: doctl-axi database delete <id>"]);
   if (args.length > 1) throw new AxiError(`Unexpected argument: ${args[1]}`, "VALIDATION_ERROR", ["Usage: doctl-axi database delete <id>"]);
