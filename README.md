@@ -67,9 +67,9 @@ doctl-axi setup hooks --check  # TOON OK vs DRIFT
 | Piped stdin token | Non-TTY stdin, no env token; also with `--context default` | Accepted only as one token-shaped blob (`[A-Za-z0-9._-]{20,}`); waits up to 1s for newline/EOF, then accepts a token-shaped blob if the writer keeps stdin open. Arbitrary piped text is ignored. |
 | `--context <name>` | Named context | Config auth only: doctl reads the context's token from `auth-contexts`; env/stdin tokens are not injected (named contexts ignore the inherited env var too) |
 | `--context default` | Explicit default context | Resolves env/API/stdin tokens and passes them through the child env |
-| No token | No named context | `AUTH_MISSING` with the fix in `help:` (`export DIGITALOCEAN_ACCESS_TOKEN=...` or `doctl auth init`) |
+| No env/stdin token | No named context | doctl still runs and uses its own config auth (`doctl auth init`); if doctl reports a missing/invalid token, the error maps to `AUTH_MISSING` with the fix in `help:` (`export DIGITALOCEAN_ACCESS_TOKEN=...` or `doctl auth init`) |
 
-Tokenless invocations with an open-but-silent stdin wait up to 1s before proceeding. `--context` must not be repeated; repeated or empty values are `VALIDATION_ERROR`.
+Commands that call doctl without an env token and without a named context read non-TTY stdin and wait up to 1s before proceeding; stdin over 4096 characters is discarded. Named-context and `docs` invocations never read stdin. `--context` must not be repeated; repeated or empty values are `VALIDATION_ERROR`.
 
 ## Exit codes
 
@@ -83,17 +83,17 @@ This deliberately differs from axi-sdk-js's `exitCodeForError` (which maps only 
 
 ## Output, flags, and truncation
 
-- Output is TOON. `--fields` is validated per command against its allowed field names; an empty or unknown field is `VALIDATION_ERROR` listing the available fields.
+- Output is TOON. `--fields` is validated per command against its allowed field names; an unknown field is `VALIDATION_ERROR` listing the available fields. An empty `--fields` is also `VALIDATION_ERROR` except on `droplet get`, `app get`, and `database get`, which currently return an empty object.
 - Values longer than 8000 characters are truncated with `... [truncated N chars, use --full]`; `--full` disables truncation.
-- `--help` and `-h` return the family help offline (before credentials or network), wherever they appear; `doctl-axi --help` lists commands and flags.
-- Most wrapper-parsed commands stop flag scanning at `--`; unknown, repeated, or valueless flags fail fast with exit 2.
-- `raw` forwards arguments verbatim to doctl (plus `--output json` unless `--output`/`--format` is given): parsed JSON is returned as a TOON structure without truncation; text output is truncated at 8000 chars unless `--full`. `--help`/`-h` are reserved for doctl-axi help and are not forwarded.
+- `--help` and `-h` return the family help offline (before credentials or network) wherever they appear after a known command, including after `--` and in `raw`; a leading `--help`/`-h` with other arguments, or `--help` on an unknown command, exits 2. `doctl-axi --help` lists commands and flags.
+- Unknown-flag and boolean-flag scanning stops at `--`; value flags such as `--fields` are still consumed after it, and `--` itself is not stripped, so `list`/`get`/`delete`/action paths reject it as an unexpected argument (exit 2). Only forwarding paths (`create`, `raw`) pass `--` to doctl. Unknown, repeated, or valueless flags fail fast with exit 2.
+- `raw` forwards arguments verbatim to doctl, appending `--output json` unless `--output` is already present; with `--format` and no `--output`/`-o` it appends `--output text` instead, and a bare `-o` still gets `--output json` appended. Parsed JSON is returned as a TOON structure without truncation; text output is truncated at 8000 chars unless `--full`. `--help`/`-h` are reserved for doctl-axi help and are not forwarded (even after `--`).
 
 ## Development
 
 ```bash
 pnpm build        # tsc + tsx scripts/build-skill.ts → dist/ + dist/skills
-pnpm test         # pnpm build && vitest run - 275 CLI-seam tests (fake doctl on PATH)
+pnpm test         # pnpm build && vitest run - 275 tests (CLI-seam against a fake doctl on PATH, plus unit tests for doctl exit-code mapping, skill generation, and docs fetching)
 ```
 
 Node >=20 required.
