@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
-// Generates skills/doctl-axi/SKILL.md from src/skill.ts (which itself derives
-// the Commands block from the CLI's COMMAND_SUMMARY) so the installable skill
-// never drifts from what `doctl-axi --help` prints.
+// Generates skills/doctl-axi/SKILL.md from src/skill.ts. The skill stays a
+// pointer to the CLI's own help, so installed copies can never drift from what
+// `doctl-axi --help` prints.
 //
 //   pnpm run build:skill            # write the file
 //   pnpm run build:skill -- --check # fail (exit 1) if the committed file is stale

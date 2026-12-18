@@ -54,7 +54,7 @@ doctl-axi setup hooks --check  # TOON OK vs DRIFT
 
 **Penalty:** every new Claude/Codex/OpenCode SessionStart spawns `doctl-axi` (bare dashboard → 8 parallel `doctl --output json` for `account, balance, and counts for droplets, apps, databases, Kubernetes clusters, registry, domains`). Typically `1–3s` depending on fleet size (10s timeout, degrades to `—` on failure). Skip it and the skill remains keyword-discoverable with no per-session cost.
 
-See `skills/doctl-axi/SKILL.md` for the agent-facing workflow (When to use → Workflow → Commands → Tips).
+`skills/doctl-axi/SKILL.md` is a pointer to the CLI: `npx -y doctl-axi --help` and `npx -y doctl-axi <command> --help` carry the current workflow, flags, and examples, so the installed skill cannot drift from the binary.
 
 ## Development
 
