@@ -83,11 +83,11 @@ This deliberately differs from axi-sdk-js's `exitCodeForError` (which maps only 
 
 ## Output, flags, and truncation
 
-- Output is TOON. `--fields` is validated per command against its allowed field names; an unknown field is `VALIDATION_ERROR` listing the available fields. An empty `--fields` is also `VALIDATION_ERROR` except on `droplet get`, `app get`, and `database get`, which currently return an empty object.
+- Output is TOON. `--fields` is validated per command against its allowed field names; an unknown field is `VALIDATION_ERROR` listing the available fields. An empty `--fields` is also `VALIDATION_ERROR` on most commands, but currently returns an empty object/rows on `droplet get`, `app get`, `app list-deployments`, `database get`, `kubernetes cluster create`, `registry tag list`, `registry manifest list`, and `registry garbage-collection list`.
 - Values longer than 8000 characters are truncated with `... [truncated N chars, use --full]`; `--full` disables truncation.
 - `--help` and `-h` return the family help offline (before credentials or network) wherever they appear after a known command, including after `--` and in `raw`; a leading `--help`/`-h` with other arguments, or `--help` on an unknown command, exits 2. `doctl-axi --help` lists commands and flags.
-- Unknown-flag and boolean-flag scanning stops at `--`; value flags such as `--fields` are still consumed after it, and `--` itself is not stripped, so `list`/`get`/`delete`/action paths reject it as an unexpected argument (exit 2). Only forwarding paths (`create`, `raw`) pass `--` to doctl. Unknown, repeated, or valueless flags fail fast with exit 2.
-- `raw` forwards arguments verbatim to doctl, appending `--output json` unless `--output` is already present; with `--format` and no `--output`/`-o` it appends `--output text` instead, and a bare `-o` still gets `--output json` appended. Parsed JSON is returned as a TOON structure without truncation; text output is truncated at 8000 chars unless `--full`. `--help`/`-h` are reserved for doctl-axi help and are not forwarded (even after `--`).
+- Wrapper-parsed commands reject unknown, repeated, or valueless flags with exit 2; `raw` and open-ended passthrough paths (such as `kubernetes node-pool create`, `database config`/`firewall`) forward extra flags to doctl.
+- `raw` forwards arguments verbatim to doctl and appends `--output json` unless an exact `--output` token is present; with an exact `--format` token and no `--output`/`-o` token it appends `--output text` instead. Detection is exact-token, so `--output=text` still gets `--output json`, `--format=ID` gets `--output json` rather than text, and a bare `-o` still gets `--output json` appended. Parsed JSON is returned as a TOON structure without truncation; text output is truncated at 8000 chars unless `--full`. `--help`/`-h` are reserved for doctl-axi help and are not forwarded (even after `--`).
 
 ## Development
 
