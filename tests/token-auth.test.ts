@@ -39,6 +39,9 @@ function runCliSpawningStdin(
     }, 8000);
     child.on("close", (status) => {
       clearTimeout(timer);
+      try {
+        child.stdin.destroy();
+      } catch {}
       resolve({ status, stdout, stderr });
     });
     child.on("error", (err) => {
@@ -149,6 +152,33 @@ describe("token delivery via child env", () => {
     expect(res.status).toBe(0);
     expect(capturedArgv(capture)).not.toContain("-t");
     expect(capturedEnvToken(capture)).toBe(token);
+  });
+
+  it("accepts a newline-terminated token while stdin stays open", async () => {
+    const token = "dop_v1_" + "f".repeat(60);
+    makeFakeDoctl(tmp, "[]", capture);
+    const res = await runCliSpawningStdin(["droplet", "list"], {
+      fakeDir: tmp,
+      env: NO_TOKENS,
+      keepOpen: true,
+      write: (stdin) => stdin.write(`${token}\n`),
+    });
+    expect(res.status).toBe(0);
+    expect(capturedArgv(capture)).not.toContain("-t");
+    expect(capturedEnvToken(capture)).toBe(token);
+  });
+
+  it("rejects oversized stdin and exits even with stdin left open", async () => {
+    makeFakeDoctl(tmp, "[]", capture);
+    const res = await runCliSpawningStdin(["droplet", "list"], {
+      fakeDir: tmp,
+      env: NO_TOKENS,
+      keepOpen: true,
+      write: (stdin) => stdin.write("x".repeat(5000)),
+    });
+    expect(res.status).toBe(0);
+    expect(capturedArgv(capture)).not.toContain("-t");
+    expect(capturedEnvToken(capture)).toBe("");
   });
 
   it("accepts a token-shaped blob even when stdin stays open without EOF", async () => {

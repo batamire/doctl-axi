@@ -113,6 +113,9 @@ function readStdinToken(): Promise<string | undefined> {
       process.stdin.off("end", onEnd);
       process.stdin.off("error", onError);
       process.stdin.pause();
+      // A pending read on fd 0 keeps the event loop alive after pause();
+      // unref so a writer that never closes stdin cannot stall process exit.
+      if (typeof process.stdin.unref === "function") process.stdin.unref();
       resolve(acceptStdinToken(data));
     };
     const onData = (chunk: string | Buffer) => {
