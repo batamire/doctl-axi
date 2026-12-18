@@ -49,7 +49,7 @@ export const TOP_HELP = encode({
     "--full": "Disable truncation (resource commands; not setup)",
     "--fields": "Comma-separated fields (list/get commands; not setup, account, balance, or raw)",
     "--context": "doctl context name (place after the command)",
-    "--help": "Show help for a command",
+    "--help, -h": "Show help for a command",
     "--version": "Show version",
   },
   examples: [
@@ -171,11 +171,17 @@ async function homeCommand(args: string[], ctx?: DoctlContext): Promise<string> 
   return encode(payload);
 }
 
+/** `-h` is the same help request as `--help`, wherever it appears. */
+export function normalizeHelpArgv(argv: string[]): string[] {
+  return argv.map((arg) => (arg === "-h" ? "--help" : arg));
+}
+
 export async function main(): Promise<void> {
   try {
     await runAxiCli<DoctlContext | undefined>({
       description: DESCRIPTION,
       version: VERSION,
+      argv: normalizeHelpArgv(process.argv.slice(2)),
       topLevelHelp: `${TOP_HELP}\n`,
       commands: Object.fromEntries(Object.entries(COMMANDS).map(([name, handler]) => [name, withContext(handler)])),
       home: homeCommand,

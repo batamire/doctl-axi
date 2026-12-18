@@ -86,7 +86,7 @@ describe("family help completeness", () => {
       }
 
       expect(doc.global_flags).toHaveProperty("--context");
-      expect(doc.global_flags).toHaveProperty("--help");
+      expect(doc.global_flags).toHaveProperty("--help, -h");
       expect(Object.keys(doc.flags ?? {})).not.toContain("--help");
       expect(Object.keys(doc.flags ?? {})).not.toContain("--context");
 
@@ -113,7 +113,7 @@ describe("family help completeness", () => {
     const res = await runCli(["setup", "--help"], NO_CREDS);
     const doc = decode(res.stdout.trim()) as HelpDoc;
     expect(Object.keys(doc.flags ?? {})).toEqual(["--check"]);
-    expect(doc.global_flags).toHaveProperty("--help");
+    expect(doc.global_flags).toHaveProperty("--help, -h");
   });
 
   it("top-level help qualifies --full/--fields scope", async () => {
