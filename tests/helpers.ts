@@ -6,10 +6,12 @@ import { join } from "node:path";
 
 export const BIN = "./dist/bin/doctl-axi.js";
 
-/** Fake doctl that prints `json` regardless of arguments, optionally capturing argv. */
+/** Fake doctl that prints `json` regardless of arguments, optionally capturing argv and env token. */
 export function makeFakeDoctl(dir: string, json: string, captureFile?: string) {
   const script = join(dir, "doctl");
-  const cap = captureFile ? `echo "$@" > "${captureFile}"\n` : "";
+  const cap = captureFile
+    ? `echo "$@" > "${captureFile}"\nprintf '%s' "\${DIGITALOCEAN_ACCESS_TOKEN-}" > "${captureFile}.env"\n`
+    : "";
   writeFileSync(script, `#!/usr/bin/env bash\n${cap}cat <<'JSON'\n${json}\nJSON\n`);
   chmodSync(script, 0o755);
 }

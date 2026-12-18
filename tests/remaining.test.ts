@@ -41,7 +41,9 @@ describe("remaining nouns CLI seam", () => {
     expect(help).toContain("--full");
     const args = readFileSync(capture, "utf-8");
     expect(args).toContain("compute volume list");
-    expect(args).toContain("-t tok");
+    expect(args).not.toContain("-t");
+    expect(args).not.toContain("tok");
+    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("tok");
   });
 
   it("volume list prints 0 volumes definitive empty, exit 0", () => {

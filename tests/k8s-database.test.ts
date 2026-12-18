@@ -54,8 +54,10 @@ describe("doctl-axi kubernetes cluster list CLI seam", () => {
     expect(help.join(" ")).toContain("kubernetes cluster get");
     expect(help.join(" ")).toContain("--full");
     const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("-t tok");
     expect(args).toContain("kubernetes cluster list");
+    expect(args).not.toContain("-t");
+    expect(args).not.toContain("tok");
+    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("tok");
   });
 
   it("k8s alias works", () => {
@@ -296,8 +298,10 @@ describe("doctl-axi database list CLI seam", () => {
     expect(help.join(" ")).toContain("database get");
     expect(help.join(" ")).toContain("--full");
     const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("-t tok");
     expect(args).toContain("databases list");
+    expect(args).not.toContain("-t");
+    expect(args).not.toContain("tok");
+    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("tok");
   });
 
   it("prints 0 databases definitive empty, exit 0", () => {
@@ -482,7 +486,9 @@ describe("doctl-axi database list CLI seam", () => {
     expect(res.status).toBe(0);
     const args = readFileSync(capture, "utf-8");
     expect(args).toContain("--context myctx");
-    expect(args).not.toContain("-t tok");
+    expect(args).not.toContain("-t");
+    expect(args).not.toContain("tok");
+    expect(args).not.toContain("labs123");
   });
 
   it("database create unknown flag exits 2 with VALIDATION_ERROR", () => {

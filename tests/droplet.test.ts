@@ -52,10 +52,11 @@ describe("doctl-axi droplet list CLI seam", () => {
     expect(help.join(" ")).toContain("droplet get");
     expect(help.join(" ")).toContain("--full");
 
-    // verify -t injection
     const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("-t tok");
     expect(args).toContain("compute droplet list");
+    expect(args).not.toContain("-t");
+    expect(args).not.toContain("tok");
+    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("tok");
   });
 
   it("prints 0 droplets definitive empty, exit 0", () => {
@@ -144,7 +145,7 @@ describe("doctl-axi droplet list CLI seam", () => {
     expect(help).toMatch(/DIGITALOCEAN_ACCESS_TOKEN/);
   });
 
-  it("injects -t from DIGITALOCEAN_API_TOKEN when ACCESS_TOKEN absent", () => {
+  it("passes DIGITALOCEAN_API_TOKEN through the child env when ACCESS_TOKEN is absent", () => {
     const json = JSON.stringify([]);
     makeFakeDoctl(tmp, json, capture);
     const res = runCli(["droplet", "list"], {
@@ -153,8 +154,9 @@ describe("doctl-axi droplet list CLI seam", () => {
     });
     expect(res.status).toBe(0);
     const args = readFileSync(capture, "utf-8");
-    expect(args).toContain("-t labs123");
-    expect(args).not.toContain("-t tok");
+    expect(args).not.toContain("-t");
+    expect(args).not.toContain("labs123");
+    expect(readFileSync(`${capture}.env`, "utf-8")).toBe("labs123");
   });
 
   it("--context flag takes precedence over env tokens", () => {
@@ -167,8 +169,9 @@ describe("doctl-axi droplet list CLI seam", () => {
     expect(res.status).toBe(0);
     const args = readFileSync(capture, "utf-8");
     expect(args).toContain("--context myctx");
-    expect(args).not.toContain("-t tok");
-    expect(args).not.toContain("-t labs123");
+    expect(args).not.toContain("-t");
+    expect(args).not.toContain("tok");
+    expect(args).not.toContain("labs123");
   });
 
   it("maps doctl {errors} to AxiError codes", () => {

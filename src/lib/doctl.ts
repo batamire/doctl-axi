@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { fstatSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { AxiError } from "axi-sdk-js";
 
 // Doctl JSON embeds the full app spec in every deployment, so a single
@@ -77,38 +77,36 @@ export function toExecResult(error: unknown, stdout: string, stderr: string): Ex
   return { stdout: out, stderr: err, exitCode: 0 };
 }
 
-function execDoctl(args: string[]): Promise<ExecResult> {
+function execDoctl(args: string[], env?: NodeJS.ProcessEnv): Promise<ExecResult> {
   return new Promise((resolve) => {
-    execFile("doctl", args, { maxBuffer: MAX_BUFFER }, (error, stdout, stderr) => {
+    execFile("doctl", args, { maxBuffer: MAX_BUFFER, env: env ?? process.env }, (error, stdout, stderr) => {
       resolve(toExecResult(error, stdout as string, stderr as string));
     });
   });
 }
 
-function resolveTokenFromStdin(): string | undefined {
+// A piped token must look like a single unscoped blob, not arbitrary stdin.
+const STDIN_TOKEN_SHAPE = /^[A-Za-z0-9._-]{20,}$/;
+
+function readStdin(): string | undefined {
   if (process.stdin.isTTY) return undefined;
   try {
-    const stdin = process.stdin as unknown as { readableLength?: number };
-    if (typeof stdin.readableLength === "number" && stdin.readableLength > 0) {
-      const data = readFileSync(0, "utf-8").trim();
-      if (data.length > 0) return data;
-      return undefined;
-    }
-    try {
-      const stat = fstatSync(0);
-      if (stat.size > 0) {
-        const data = readFileSync(0, "utf-8").trim();
-        if (data.length > 0) return data;
-      }
-    } catch {}
-    return undefined;
+    return readFileSync(0, "utf-8");
   } catch {
     return undefined;
   }
 }
 
+function resolveTokenFromStdin(): string | undefined {
+  const data = readStdin()?.trim();
+  if (!data) return undefined;
+  return STDIN_TOKEN_SHAPE.test(data) ? data : undefined;
+}
+
 function resolveToken(contextFlag: string | undefined): string | undefined {
-  if (contextFlag) return undefined;
+  // Named contexts read their token from doctl's config only; `default` reads
+  // the resolver chain, so stdin tokens must still reach doctl for it.
+  if (contextFlag && contextFlag !== "default") return undefined;
   const access = process.env.DIGITALOCEAN_ACCESS_TOKEN;
   if (access && access.trim().length > 0) return access.trim();
   const labs = process.env.DIGITALOCEAN_API_TOKEN;
@@ -165,21 +163,23 @@ function parseDetailFromErrors(json: unknown): string | null {
 export async function doctlRaw(baseArgs: string[], contextFlag?: string): Promise<ExecResult> {
   const token = resolveToken(contextFlag);
   const args: string[] = [];
-  if (token) args.push("-t", token);
   if (contextFlag) args.push("--context", contextFlag);
   args.push(...baseArgs);
   if (!args.includes("--output")) args.push("--output", "json");
-  return execDoctl(args);
-}
-
-export async function doctlJson<T>(baseArgs: string[], contextFlag?: string): Promise<T> {
-  const result = await doctlRaw(baseArgs, contextFlag);
-
+  // Never put the token in argv (visible in ps/proc cmdline); hand it to the
+  // child through the env var doctl reads natively.
+  const env = token ? { ...process.env, DIGITALOCEAN_ACCESS_TOKEN: token } : undefined;
+  const result = await execDoctl(args, env);
   if (result.stderr === "ENOENT" || result.exitCode === 127) {
     throw new AxiError("doctl is not installed or not on PATH", "UNKNOWN", [
       "Install doctl: https://docs.digitalocean.com/reference/doctl/how-to/install/",
     ]);
   }
+  return result;
+}
+
+export async function doctlJson<T>(baseArgs: string[], contextFlag?: string): Promise<T> {
+  const result = await doctlRaw(baseArgs, contextFlag);
 
   const combined = (result.stdout + result.stderr).trim();
   // Try to parse stdout as JSON even when exitCode !=0, because errors are JSON on stdout
